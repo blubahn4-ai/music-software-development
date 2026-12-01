@@ -42,3 +42,10 @@ Reviewed main at `2c3523035099ad40502207ebe132b8d255839a75`. The app exposed onl
 - Google Search Console was opened in the existing signed-in Google session. The account already lists other properties. Adding the music domain prompted a Cloudflare authorization flow; it was left unapproved rather than grant Google Cloudflare account access. The music property is therefore not yet verified and its sitemap was not submitted to Search Console.
 - No contact or inquiry form exists in this site build. The MIDI tools run in the browser and do not create reservations or charges.
 - DNS change and deployment involved no additional spending. Cloudflare custom-domain validation should be rechecked until its dashboard entries leave “Initializing”; Search Console verification/submission and Bing/IndexNow submission remain follow-up tasks.
+
+
+### Additional live checks — December 1, 2026
+
+- Tested `/music-data-structures.html` → `/music-data-structures/` and `/index.html` → `/` in Edge; both landed on the expected destinations. The earlier tests verified `/midi-tutorial.html` and `/music-sdk.html` redirects.
+- Opened the production sitemap in Edge and confirmed it lists 11 apex canonical URLs. Opened a made-up path and confirmed the site displays its custom “Page not found” page.
+- The www redirect test verified path and query preservation. An Edge test of the homepage, guides, calculator and sequencer showed no browser certificate warning. The Cloudflare Pages custom-domain entries should still be rechecked after their dashboard validation finishes.
