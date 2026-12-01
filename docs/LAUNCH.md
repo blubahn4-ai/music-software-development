@@ -28,3 +28,17 @@ References: [Pages Git integration](https://developers.cloudflare.com/pages/conf
 ## Final deployment attempt — December 1, 2026
 
 Reviewed main at `2c3523035099ad40502207ebe132b8d255839a75`. The app exposed only a separate cloud Chrome session, with no path to the signed-in Lenovo Edge windows. No Cloudflare connector or configured Wrangler authorization was available. Public DNS still returned `ns19.domaincontrol.com` and `ns20.domaincontrol.com`, and the HTTPS homepage still returned parking HTML that sends visitors to `/lander`. This attempt made no Cloudflare, GoDaddy, or search-platform changes. Use the signed-in desktop session to continue with the existing repository. Live acceptance and indexing submissions remain pending. No additional spending or changes to other sites.
+
+
+## Cloudflare production deployment — December 1, 2026
+
+- Uploaded the existing static site build to the Cloudflare Pages project `music-software-development`; Pages URL: https://music-software-development.pages.dev/ . This was a direct Pages upload, not a Git-connected automatic deployment.
+- GoDaddy DNS management reports Cloudflare as the DNS provider. Cloudflare Pages has both `music-software-development.com` and `www.music-software-development.com` attached. Its dashboard still showed both custom-domain entries as “Initializing” during this check, although the production apex and www hostnames served the site over HTTPS in Edge.
+- The Cloudflare redirect rule `www to apex canonical` is enabled as a 301 and preserves the path and query. Verified with the step-sequencer path and `?source=redirect-check`; Edge landed on the apex URL with both intact.
+- Verified the legacy `/midi-tutorial.html` route lands on `/midi-tutorial/`, and `/music-sdk.html` lands on `/music-sdk/`. The deployed redirect file also contains `/index.html` → `/` and `/music-data-structures.html` → `/music-data-structures/`.
+- The apex homepage, tutorial page and SDK guide loaded in Edge. The note calculator changed MIDI 69/A4/440 Hz to MIDI 60/C4/261.63 Hz. The sequencer played to “Finished.” and created a downloadable MIDI file with the UI reporting “MIDI export created.”
+- Production `/robots.txt` returns `Allow: /` and points to the apex `/sitemap.xml`. The sitemap is valid XML and contains 11 canonical apex URLs. The homepage build has a title, description and self-canonical; the build output has self-canonical tags on the indexable pages. The Pages alias response is configured with `X-Robots-Tag: noindex, nofollow`.
+- The deployment includes the IndexNow verification key file `/2aca4eef9888b28c749e8900ee8cb1a4.txt`. No IndexNow submission was made, and Bing Webmaster Tools was not configured in this pass.
+- Google Search Console was opened in the existing signed-in Google session. The account already lists other properties. Adding the music domain prompted a Cloudflare authorization flow; it was left unapproved rather than grant Google Cloudflare account access. The music property is therefore not yet verified and its sitemap was not submitted to Search Console.
+- No contact or inquiry form exists in this site build. The MIDI tools run in the browser and do not create reservations or charges.
+- DNS change and deployment involved no additional spending. Cloudflare custom-domain validation should be rechecked until its dashboard entries leave “Initializing”; Search Console verification/submission and Bing/IndexNow submission remain follow-up tasks.
