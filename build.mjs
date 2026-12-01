@@ -3,6 +3,10 @@ import { pages } from './pages.mjs';
 
 const origin = 'https://music-software-development.com';
 const indexable = process.env.SITE_INDEXING === 'approved';
+const indexNowKey = indexable ? process.env.INDEXNOW_KEY : undefined;
+if (indexNowKey !== undefined && !/^[a-zA-Z0-9-]{8,128}$/.test(indexNowKey)) {
+  throw new Error('INDEXNOW_KEY must contain 8–128 letters, digits or hyphens.');
+}
 const nav = '<nav aria-label="Main"><a href="/#guides">Guides</a><a href="/#tools">Tools</a><a href="/about/">About</a></nav>';
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
@@ -28,6 +32,7 @@ await writeFile('dist/_redirects', [
 ].join('\n') + '\n');
 await writeFile('dist/robots.txt', indexable ? 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n');
 if (indexable) {
+  if (indexNowKey) await writeFile('dist/' + indexNowKey + '.txt', indexNowKey);
   const urls = pages.filter(([path]) => path !== '/404.html').map(([path]) => '<url><loc>' + origin + path + '</loc></url>');
   await writeFile('dist/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.join('') + '</urlset>\n');
 }
