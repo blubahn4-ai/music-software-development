@@ -33,3 +33,16 @@ button, input, select { margin: 0; }
 .related { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .related ul { padding-left: 1.2rem; }
 .related li { margin-bottom: .35rem; }
+
+/* The site is always dark: pin the template colours that otherwise follow the browser's light/dark preference. */
+:root {
+  --accent-hover: #ead4ff;
+  --accent-text: var(--paper);
+  --code: #e8cbff;
+  --preformatted: var(--ink);
+  --marked: #ffdd33;
+  --disabled: #2b2a3c;
+}
+pre, pre code { color: var(--ink); }
+:where(input[type="range"]) { accent-color: var(--accent); background: transparent; border: 0; padding: 0; }
+.hero-links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
