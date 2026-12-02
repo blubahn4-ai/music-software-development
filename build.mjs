@@ -1,39 +1,209 @@
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { pages } from './pages.mjs';
+import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 
-const origin = 'https://music-software-development.com';
-const indexable = process.env.SITE_INDEXING === 'approved';
-const indexNowKey = indexable ? process.env.INDEXNOW_KEY : undefined;
-if (indexNowKey !== undefined && !/^[a-zA-Z0-9-]{8,128}$/.test(indexNowKey)) {
-  throw new Error('INDEXNOW_KEY must contain 8–128 letters, digits or hyphens.');
+export const origin = 'https://music-software-development.com';
+export const SITE_NAME = 'Music Software Development';
+
+// Historical URLs with verified evidence (docs/SEO-BASELINE.md). Never remove one without new evidence.
+export const REDIRECTS = [
+  ['/index.html', '/'],
+  ['/midi-tutorial.html', '/midi-tutorial/'],
+  ['/music-sdk.html', '/music-sdk/'],
+  ['/music-data-structures.html', '/music-data-structures/'],
+];
+
+export const CSP =
+  "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'";
+
+const escapeAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const stripTags = (s) => String(s).replace(/<[^>]+>/g, '');
+
+/** Loads every page module in site/pages. Adding a page never requires editing a shared list. */
+export async function loadPages() {
+  const dir = new URL('./site/pages/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.mjs')).sort();
+  const pages = [];
+  for (const file of files) {
+    const page = (await import(pathToFileURL(new URL(file, dir).pathname).href)).default;
+    for (const key of ['path', 'kind', 'title', 'description', 'content']) {
+      if (typeof page[key] !== 'string' || !page[key]) throw new Error(`${file}: missing ${key}`);
+    }
+    if (!['home', 'hub', 'guide', 'tool', 'page'].includes(page.kind)) throw new Error(`${file}: unknown kind ${page.kind}`);
+    pages.push({ ...page, file });
+  }
+  const byPath = new Map();
+  for (const page of pages) {
+    if (byPath.has(page.path)) throw new Error(`Duplicate page path ${page.path} (${page.file} and ${byPath.get(page.path).file})`);
+    byPath.set(page.path, page);
+  }
+  for (const page of pages) {
+    for (const rel of page.related ?? []) if (!byPath.has(rel)) throw new Error(`${page.file}: related path ${rel} does not exist`);
+  }
+  return pages.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.path.localeCompare(b.path));
 }
-const nav = '<nav aria-label="Main"><a href="/#guides">Guides</a><a href="/#tools">Tools</a><a href="/about/">About</a></nav>';
-await rm('dist', { recursive: true, force: true });
-await mkdir('dist/assets', { recursive: true });
-await cp('src', 'dist/assets', { recursive: true });
-for (const [path, title, description, content] of pages) {
-  const missing = path === '/404.html';
-  const file = path.endsWith('.html') ? 'dist' + path : 'dist' + path + 'index.html';
-  await mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true });
+
+const card = (page) =>
+  '<article class="card"' + (page.card.anchor ? ' id="' + page.card.anchor + '"' : '') + '><h3><a href="' + page.path + '">' +
+  page.card.name + '</a></h3><p>' + page.card.summary + '</p></article>';
+
+export const cards = (pages, kind) =>
+  '<div class="grid">' +
+  pages
+    .filter((p) => p.kind === kind && p.card)
+    .sort((a, b) => (a.card.rank ?? 1e9) - (b.card.rank ?? 1e9) || a.path.localeCompare(b.path))
+    .map(card)
+    .join('') +
+  '</div>';
+
+const sectionOf = (page) =>
+  page.kind === 'tool' ? { name: 'Tools', path: '/tools/' } : page.kind === 'guide' ? { name: 'Guides', path: '/guides/' } : null;
+
+function breadcrumbTrail(page) {
+  if (page.kind === 'home' || page.path === '/404.html') return [];
+  const trail = [{ name: 'Home', path: '/' }];
+  const section = sectionOf(page);
+  if (section) trail.push(section);
+  trail.push({ name: page.card?.name ?? page.title, path: page.path });
+  return trail;
+}
+
+function structuredData(page) {
+  const url = origin + page.path;
+  const publisher = { '@type': 'Organization', name: SITE_NAME, url: origin + '/' };
+  const blocks = [];
+  if (page.kind === 'home') {
+    blocks.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: origin + '/', description: page.description });
+  } else if (page.kind === 'guide') {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: page.card?.name ?? page.title,
+      description: page.description,
+      url,
+      mainEntityOfPage: url,
+      ...(page.updated ? { dateModified: page.updated } : {}),
+      inLanguage: 'en',
+      author: publisher,
+      publisher,
+    });
+  } else if (page.kind === 'tool') {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: page.card?.name ?? page.title,
+      description: page.description,
+      url,
+      applicationCategory: 'MultimediaApplication',
+      operatingSystem: 'Any',
+      browserRequirements: 'Requires JavaScript. Files are processed locally in the browser.',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher,
+    });
+  }
+  const trail = breadcrumbTrail(page);
+  if (trail.length > 1) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: trail.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: stripTags(t.name), item: origin + t.path })),
+    });
+  }
+  // JSON-LD is data, not script: it is not executed, so the CSP's script rules do not apply to it.
+  return blocks.map((b) => '<script type="application/ld+json">' + JSON.stringify(b).replace(/</g, '\\u003c') + '</script>').join('');
+}
+
+export function renderPage(page, pages, { indexable }) {
+  const missing = page.path === '/404.html';
+  const byPath = new Map(pages.map((p) => [p.path, p]));
+  const nav = '<nav aria-label="Main"><a href="/guides/">Guides</a><a href="/tools/">Tools</a><a href="/about/">About</a></nav>';
   const seo = indexable && !missing
-    ? '<link rel="canonical" href="' + origin + path + '">'
+    ? '<link rel="canonical" href="' + origin + page.path + '">'
     : '<meta name="robots" content="noindex, nofollow">';
-  await writeFile(file, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + title + ' | Music Software Development</title><meta name="description" content="' + description + '">' + seo + '<link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css"></head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">Music Software Development</a>' + nav + '</header><main id="content">' + content + '</main><footer><a href="/about/">About this project</a> · Browser tools run on your device.</footer></body></html>\n');
+  const social = missing
+    ? ''
+    : '<meta property="og:type" content="' + (page.kind === 'guide' ? 'article' : 'website') + '"><meta property="og:site_name" content="' + SITE_NAME +
+      '"><meta property="og:title" content="' + escapeAttr(page.title) + '"><meta property="og:description" content="' + escapeAttr(page.description) +
+      '"><meta property="og:url" content="' + origin + page.path + '">';
+  const trail = breadcrumbTrail(page);
+  const crumbs = trail.length > 1
+    ? '<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>' +
+      trail.map((t, i) => '<li>' + (i === trail.length - 1 ? '<span aria-current="page">' + t.name + '</span>' : '<a href="' + t.path + '">' + t.name + '</a>') + '</li>').join('') +
+      '</ol></nav>'
+    : '';
+  const content = page.content
+    .replace('{{GUIDE_CARDS}}', () => cards(pages, 'guide'))
+    .replace('{{TOOL_CARDS}}', () => cards(pages, 'tool'));
+  const related = (page.related ?? []).map((p) => byPath.get(p));
+  const relatedBlock = related.length
+    ? '<aside class="related" aria-labelledby="related-heading"><h2 id="related-heading">Related</h2><ul>' +
+      related.map((p) => '<li><a href="' + p.path + '">' + (p.card?.name ?? p.title) + '</a>' + (p.card?.summary ? ' — ' + p.card.summary : '') + '</li>').join('') +
+      '</ul></aside>'
+    : '';
+  const scripts = (page.scripts ?? []).map((src) => '<script type="module" src="' + src + '"></script>').join('');
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
+    '<link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' + (missing ? '' : structuredData(page)) +
+    '</head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
+    '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
+    '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';
 }
-const rules = ['/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin', "  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'none'"];
-if (!indexable) rules.push('  X-Robots-Tag: noindex, nofollow');
-else rules.push('https://:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow');
-await writeFile('dist/_headers', rules.join('\n') + '\n');
-await writeFile('dist/_redirects', [
-  '/index.html / 301',
-  '/midi-tutorial.html /midi-tutorial/ 301',
-  '/music-sdk.html /music-sdk/ 301',
-  '/music-data-structures.html /music-data-structures/ 301',
-].join('\n') + '\n');
-await writeFile('dist/robots.txt', indexable ? 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n');
-if (indexable) {
-  if (indexNowKey) await writeFile('dist/' + indexNowKey + '.txt', indexNowKey);
-  const urls = pages.filter(([path]) => path !== '/404.html').map(([path]) => '<url><loc>' + origin + path + '</loc></url>');
-  await writeFile('dist/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.join('') + '</urlset>\n');
+
+async function exists(path) {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
-console.log('Built ' + pages.length + ' pages (' + (indexable ? 'indexable' : 'noindex') + ').');
+
+/**
+ * Builds the site into outDir.
+ * indexable: emit canonicals, sitemap and an allow-all robots.txt (production only, SITE_INDEXING=approved).
+ * indexNowKey: also emit /<key>.txt (production only).
+ */
+export async function build({ outDir = 'dist', indexable = process.env.SITE_INDEXING === 'approved', indexNowKey } = {}) {
+  indexNowKey = indexable ? (indexNowKey ?? process.env.INDEXNOW_KEY) : undefined;
+  if (indexNowKey !== undefined && !/^[a-zA-Z0-9-]{8,128}$/.test(indexNowKey)) {
+    throw new Error('INDEXNOW_KEY must contain 8–128 letters, digits or hyphens.');
+  }
+  const pages = await loadPages();
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir + '/assets', { recursive: true });
+  await cp('src', outDir + '/assets', { recursive: true });
+  for (const page of pages) {
+    const file = page.path.endsWith('.html') ? outDir + page.path : outDir + page.path + 'index.html';
+    await mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true });
+    await writeFile(file, renderPage(page, pages, { indexable }));
+  }
+  // Generated downloads (for example MIDI test files) are produced from code so their bytes are reviewable and tested.
+  const downloads = [];
+  if (await exists(new URL('./site/downloads.mjs', import.meta.url))) {
+    const list = (await import(new URL('./site/downloads.mjs', import.meta.url).href)).default;
+    await mkdir(outDir + '/downloads', { recursive: true });
+    for (const item of list) {
+      if (!/^[a-z0-9-]+\.(mid|zip|txt)$/.test(item.file)) throw new Error(`Bad download file name ${item.file}`);
+      await writeFile(outDir + '/downloads/' + item.file, item.bytes);
+      downloads.push(item.file);
+    }
+  }
+  const rules = ['/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin', '  Content-Security-Policy: ' + CSP];
+  if (!indexable) rules.push('  X-Robots-Tag: noindex, nofollow');
+  else rules.push('https://:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow');
+  rules.push('/downloads/*', '  Content-Disposition: attachment');
+  await writeFile(outDir + '/_headers', rules.join('\n') + '\n');
+  await writeFile(outDir + '/_redirects', REDIRECTS.map(([from, to]) => `${from} ${to} 301`).join('\n') + '\n');
+  await writeFile(outDir + '/robots.txt', indexable ? 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n');
+  if (indexable) {
+    if (indexNowKey) await writeFile(outDir + '/' + indexNowKey + '.txt', indexNowKey);
+    const urls = pages
+      .filter((p) => p.path !== '/404.html')
+      .map((p) => '<url><loc>' + origin + p.path + '</loc>' + (p.updated ? '<lastmod>' + p.updated + '</lastmod>' : '') + '</url>');
+    await writeFile(outDir + '/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls.join('') + '</urlset>\n');
+  }
+  console.log('Built ' + pages.length + ' pages and ' + downloads.length + ' downloads (' + (indexable ? 'indexable' : 'noindex') + ').');
+  return { pages, downloads };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await build();

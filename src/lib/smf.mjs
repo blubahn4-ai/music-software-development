@@ -1,0 +1,477 @@
+// Standard MIDI File (SMF) reading and writing, written from the MIDI 1.0 file specification.
+// Runs unchanged in browsers and Node. No dependencies, no network.
+
+export class SmfError extends Error {
+  constructor(message, offset) {
+    super(offset === undefined ? message : `${message} (byte ${offset})`);
+    this.name = 'SmfError';
+    this.offset = offset;
+  }
+}
+
+export const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+/** MIDI note number to name with MIDI 60 = C4 (the convention used across this site). */
+export function noteName(note) {
+  return NOTE_NAMES[note % 12] + (Math.floor(note / 12) - 1);
+}
+
+// ---------------------------------------------------------------- variable-length quantities
+
+/** Encodes 0..0x0FFFFFFF as a MIDI variable-length quantity (1–4 bytes). */
+export function encodeVlq(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 0x0fffffff) throw new RangeError('VLQ value must be 0 to 268,435,455.');
+  const bytes = [value & 0x7f];
+  for (let v = value >>> 7; v > 0; v >>>= 7) bytes.unshift((v & 0x7f) | 0x80);
+  return bytes;
+}
+
+/** Decodes a VLQ at `offset`. Returns { value, length }. Rejects quantities longer than 4 bytes. */
+export function decodeVlq(bytes, offset) {
+  let value = 0;
+  for (let i = 0; i < 4; i++) {
+    if (offset + i >= bytes.length) throw new SmfError('Unexpected end of data in a variable-length number', offset + i);
+    const b = bytes[offset + i];
+    value = (value << 7) | (b & 0x7f);
+    if ((b & 0x80) === 0) return { value: value >>> 0, length: i + 1 };
+  }
+  throw new SmfError('Variable-length number is longer than 4 bytes', offset);
+}
+
+// ---------------------------------------------------------------- event classification
+
+export const CHANNEL_MESSAGES = {
+  0x8: { type: 'noteOff', label: 'Note Off', length: 2 },
+  0x9: { type: 'noteOn', label: 'Note On', length: 2 },
+  0xa: { type: 'polyAftertouch', label: 'Polyphonic aftertouch', length: 2 },
+  0xb: { type: 'controlChange', label: 'Control Change', length: 2 },
+  0xc: { type: 'programChange', label: 'Program Change', length: 1 },
+  0xd: { type: 'channelAftertouch', label: 'Channel aftertouch', length: 1 },
+  0xe: { type: 'pitchBend', label: 'Pitch bend', length: 2 },
+};
+
+export const META_TYPES = {
+  0x00: 'Sequence number',
+  0x01: 'Text',
+  0x02: 'Copyright',
+  0x03: 'Track name',
+  0x04: 'Instrument name',
+  0x05: 'Lyric',
+  0x06: 'Marker',
+  0x07: 'Cue point',
+  0x08: 'Program name',
+  0x09: 'Device name',
+  0x20: 'Channel prefix',
+  0x21: 'MIDI port',
+  0x2f: 'End of track',
+  0x51: 'Set tempo',
+  0x54: 'SMPTE offset',
+  0x58: 'Time signature',
+  0x59: 'Key signature',
+  0x7f: 'Sequencer-specific',
+};
+
+const TEXT_META = new Set([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09]);
+const MAJOR_KEYS = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'];
+const MINOR_KEYS = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
+
+/** Decodes text meta bytes. Many files use Latin-1 rather than UTF-8; fall back when UTF-8 is invalid. */
+export function decodeText(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return Array.from(bytes, (b) => String.fromCharCode(b)).join('');
+  }
+}
+
+/** Adds human-readable fields to a meta event in place and returns it. */
+function describeMeta(event) {
+  const d = event.data;
+  event.label = META_TYPES[event.metaType] ?? `Unknown meta 0x${event.metaType.toString(16).padStart(2, '0')}`;
+  if (TEXT_META.has(event.metaType)) event.text = decodeText(d);
+  else if (event.metaType === 0x51 && d.length === 3) {
+    event.microsecondsPerQuarter = (d[0] << 16) | (d[1] << 8) | d[2];
+    event.bpm = 60_000_000 / event.microsecondsPerQuarter;
+  } else if (event.metaType === 0x58 && d.length === 4) {
+    event.numerator = d[0];
+    event.denominator = 2 ** d[1];
+    event.clocksPerClick = d[2];
+    event.thirtySecondsPerQuarter = d[3];
+  } else if (event.metaType === 0x59 && d.length === 2) {
+    const sf = d[0] > 127 ? d[0] - 256 : d[0];
+    event.sharpsFlats = sf;
+    event.minor = d[1] === 1;
+    if (sf >= -7 && sf <= 7) event.key = (event.minor ? MINOR_KEYS : MAJOR_KEYS)[sf + 7] + (event.minor ? ' minor' : ' major');
+  } else if (event.metaType === 0x20 && d.length === 1) event.channel = d[0];
+  else if (event.metaType === 0x21 && d.length === 1) event.port = d[0];
+  else if (event.metaType === 0x54 && d.length === 5) event.smpte = { hours: d[0] & 0x1f, minutes: d[1], seconds: d[2], frames: d[3], fractionalFrames: d[4] };
+  return event;
+}
+
+// ---------------------------------------------------------------- parsing
+
+/**
+ * Parses a Standard MIDI File.
+ * Returns { format, trackCount, division, tracks: [{ events, warnings }], warnings, unknownChunks }.
+ * Each event has: tick (absolute), delta, offset (byte position), kind ('channel' | 'meta' | 'sysex'),
+ * and the fields for its kind. Channel events keep `status` and `data` so they can be re-written exactly.
+ */
+export function parseSmf(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const ascii = (at) => String.fromCharCode(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]);
+  if (bytes.length < 14) throw new SmfError('File is too short to be a Standard MIDI File');
+  // RIFF-wrapped MIDI (.rmi): find the embedded MThd.
+  let start = 0;
+  if (ascii(0) === 'RIFF') {
+    for (let i = 12; i + 8 <= bytes.length; ) {
+      const id = ascii(i);
+      const size = view.getUint32(i + 4, true);
+      if (id === 'data') {
+        start = i + 8;
+        break;
+      }
+      i += 8 + size + (size & 1);
+    }
+  }
+  if (ascii(start) !== 'MThd') throw new SmfError('Missing MThd header: this is not a Standard MIDI File', start);
+  const headerLength = view.getUint32(start + 4);
+  if (headerLength < 6) throw new SmfError('MThd header is shorter than 6 bytes', start + 4);
+  const format = view.getUint16(start + 8);
+  const trackCount = view.getUint16(start + 10);
+  const divisionWord = view.getUint16(start + 12);
+  const warnings = [];
+  if (format > 2) warnings.push(`Unknown format ${format}; reading tracks anyway.`);
+  if (format === 0 && trackCount !== 1) warnings.push(`Format 0 should have exactly 1 track; the header says ${trackCount}.`);
+  const division =
+    divisionWord & 0x8000
+      ? { type: 'smpte', framesPerSecond: 256 - (divisionWord >> 8), ticksPerFrame: divisionWord & 0xff }
+      : { type: 'ppq', ticksPerQuarter: divisionWord };
+  if (division.type === 'ppq' && division.ticksPerQuarter === 0) throw new SmfError('Time division is 0 ticks per quarter note', start + 12);
+
+  const tracks = [];
+  const unknownChunks = [];
+  let at = start + 8 + headerLength;
+  while (at + 8 <= bytes.length) {
+    const id = ascii(at);
+    const length = view.getUint32(at + 4);
+    const dataStart = at + 8;
+    let dataEnd = dataStart + length;
+    if (dataEnd > bytes.length) {
+      if (id !== 'MTrk') break;
+      warnings.push(`Track ${tracks.length + 1} says it is ${length} bytes but the file ends ${dataEnd - bytes.length} bytes early.`);
+      dataEnd = bytes.length;
+    }
+    if (id === 'MTrk') tracks.push(parseTrack(bytes, dataStart, dataEnd, tracks.length));
+    else unknownChunks.push({ id, offset: at, length });
+    at = dataStart + length;
+  }
+  if (tracks.length !== trackCount) warnings.push(`Header declares ${trackCount} track(s); ${tracks.length} track chunk(s) were found.`);
+  if (tracks.length === 0) throw new SmfError('No MTrk track chunk was found');
+  return { format, trackCount, division, tracks, warnings, unknownChunks, byteLength: bytes.length };
+}
+
+function parseTrack(bytes, startOffset, endOffset, index) {
+  const events = [];
+  const warnings = [];
+  let at = startOffset;
+  let tick = 0;
+  let running = null;
+  let ended = false;
+  while (at < endOffset) {
+    const eventOffset = at;
+    const delta = decodeVlq(bytes, at);
+    at += delta.length;
+    tick += delta.value;
+    if (at >= endOffset) throw new SmfError(`Track ${index + 1}: event is cut off after its delta time`, at);
+    let status = bytes[at];
+    if (status < 0x80) {
+      if (running === null) throw new SmfError(`Track ${index + 1}: data byte with no running status`, at);
+      status = running;
+    } else at += 1;
+
+    if (status === 0xff) {
+      if (at >= endOffset) throw new SmfError(`Track ${index + 1}: meta event is cut off`, at);
+      const metaType = bytes[at++];
+      const len = decodeVlq(bytes, at);
+      at += len.length;
+      if (at + len.value > endOffset) throw new SmfError(`Track ${index + 1}: meta event data runs past the end of the track`, at);
+      const data = bytes.slice(at, at + len.value);
+      at += len.value;
+      events.push(describeMeta({ kind: 'meta', tick, delta: delta.value, offset: eventOffset, metaType, data }));
+      if (metaType === 0x2f) {
+        ended = true;
+        if (at < endOffset) warnings.push(`${endOffset - at} byte(s) after End of Track were ignored.`);
+        break;
+      }
+    } else if (status === 0xf0 || status === 0xf7) {
+      const len = decodeVlq(bytes, at);
+      at += len.length;
+      if (at + len.value > endOffset) throw new SmfError(`Track ${index + 1}: system exclusive data runs past the end of the track`, at);
+      const data = bytes.slice(at, at + len.value);
+      at += len.value;
+      events.push({ kind: 'sysex', tick, delta: delta.value, offset: eventOffset, status, data, label: status === 0xf0 ? 'System exclusive' : 'Sysex continuation/escape' });
+    } else if (status >= 0x80 && status <= 0xef) {
+      running = status;
+      const info = CHANNEL_MESSAGES[status >> 4];
+      if (at + info.length > endOffset) throw new SmfError(`Track ${index + 1}: ${info.label} is cut off`, at);
+      const data = Array.from(bytes.slice(at, at + info.length));
+      if (data.some((b) => b > 0x7f)) throw new SmfError(`Track ${index + 1}: ${info.label} has a data byte above 127`, at);
+      at += info.length;
+      events.push(channelEvent(tick, delta.value, eventOffset, status, data));
+    } else {
+      throw new SmfError(`Track ${index + 1}: unexpected status byte 0x${status.toString(16)}`, at - 1);
+    }
+  }
+  if (!ended) warnings.push('Track has no End of Track event.');
+  return { events, warnings, length: endOffset - startOffset, offset: startOffset - 8 };
+}
+
+function channelEvent(tick, delta, offset, status, data) {
+  const kind = CHANNEL_MESSAGES[status >> 4];
+  const event = { kind: 'channel', tick, delta, offset, status, data, type: kind.type, label: kind.label, channel: status & 0x0f };
+  if (kind.type === 'noteOn' || kind.type === 'noteOff' || kind.type === 'polyAftertouch') {
+    event.note = data[0];
+    event.velocity = data[1];
+  } else if (kind.type === 'controlChange') {
+    event.controller = data[0];
+    event.value = data[1];
+  } else if (kind.type === 'programChange') event.program = data[0];
+  else if (kind.type === 'channelAftertouch') event.pressure = data[0];
+  else if (kind.type === 'pitchBend') event.bend = ((data[1] << 7) | data[0]) - 8192;
+  return event;
+}
+
+// ---------------------------------------------------------------- timing
+
+/**
+ * Builds a function that converts absolute ticks to seconds.
+ * PPQ files use every Set Tempo event from all tracks (format 1 keeps them in track 1, but files vary);
+ * the default tempo is 120 BPM. SMPTE files use a fixed tick rate.
+ */
+export function tempoMap(smf) {
+  if (smf.division.type === 'smpte') {
+    const fps = smf.division.framesPerSecond === 29 ? 29.97 : smf.division.framesPerSecond;
+    const rate = fps * smf.division.ticksPerFrame;
+    return { changes: [], ticksToSeconds: (tick) => tick / rate, secondsToTicks: (s) => s * rate };
+  }
+  const tpq = smf.division.ticksPerQuarter;
+  const tracks = smf.format === 2 ? smf.tracks.slice(0, 1) : smf.tracks;
+  const raw = tracks
+    .flatMap((t) => t.events)
+    .filter((e) => e.kind === 'meta' && e.metaType === 0x51 && e.microsecondsPerQuarter)
+    .map((e) => ({ tick: e.tick, microsecondsPerQuarter: e.microsecondsPerQuarter }))
+    .sort((a, b) => a.tick - b.tick);
+  const changes = [];
+  for (const c of raw) {
+    if (changes.length && changes[changes.length - 1].tick === c.tick) changes[changes.length - 1] = c;
+    else changes.push(c);
+  }
+  const segments = [];
+  let tick = 0;
+  let seconds = 0;
+  let uspq = 500_000;
+  for (const c of changes) {
+    seconds += ((c.tick - tick) * uspq) / tpq / 1e6;
+    tick = c.tick;
+    uspq = c.microsecondsPerQuarter;
+    segments.push({ tick, seconds, uspq });
+  }
+  const at = (t) => {
+    let lo = 0;
+    let hi = segments.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (segments[mid].tick <= t) {
+        found = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return found === -1 ? { tick: 0, seconds: 0, uspq: 500_000 } : segments[found];
+  };
+  return {
+    changes: changes.map((c) => ({ ...c, bpm: 60_000_000 / c.microsecondsPerQuarter })),
+    ticksToSeconds: (t) => {
+      const s = at(t);
+      return s.seconds + ((t - s.tick) * s.uspq) / tpq / 1e6;
+    },
+  };
+}
+
+// ---------------------------------------------------------------- notes
+
+/**
+ * Pairs Note On/Off events into notes. A Note On with velocity 0 counts as a Note Off.
+ * Overlapping notes on the same channel and pitch are closed first-in, first-out.
+ * Notes still sounding when the track ends are closed at the track's last tick (`unterminated: true`).
+ */
+export function extractNotes(smf, map = tempoMap(smf)) {
+  const notes = [];
+  smf.tracks.forEach((track, trackIndex) => {
+    const open = new Map();
+    let lastTick = 0;
+    for (const e of track.events) {
+      lastTick = Math.max(lastTick, e.tick);
+      if (e.kind !== 'channel' || (e.type !== 'noteOn' && e.type !== 'noteOff')) continue;
+      const key = e.channel * 128 + e.note;
+      if (e.type === 'noteOn' && e.velocity > 0) {
+        if (!open.has(key)) open.set(key, []);
+        open.get(key).push(e);
+      } else {
+        const queue = open.get(key);
+        const on = queue?.shift();
+        if (on) notes.push(makeNote(trackIndex, on, e.tick, map, false));
+      }
+    }
+    for (const queue of open.values()) for (const on of queue) notes.push(makeNote(trackIndex, on, lastTick, map, true));
+  });
+  return notes.sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
+}
+
+function makeNote(track, on, endTick, map, unterminated) {
+  return {
+    track,
+    channel: on.channel,
+    pitch: on.note,
+    velocity: on.velocity,
+    startTick: on.tick,
+    endTick,
+    start: map.ticksToSeconds(on.tick),
+    end: map.ticksToSeconds(endTick),
+    unterminated,
+  };
+}
+
+/** Summary statistics used by the analyzer and player. */
+export function summarize(smf) {
+  const map = tempoMap(smf);
+  const notes = extractNotes(smf, map);
+  const lastTick = Math.max(0, ...smf.tracks.map((t) => (t.events.length ? t.events[t.events.length - 1].tick : 0)));
+  const channels = new Map();
+  for (const t of smf.tracks)
+    for (const e of t.events) {
+      if (e.kind !== 'channel') continue;
+      const c = channels.get(e.channel) ?? { channel: e.channel, events: 0, notes: 0, programs: new Set(), lowest: 127, highest: 0 };
+      c.events += 1;
+      if (e.type === 'programChange') c.programs.add(e.program);
+      channels.set(e.channel, c);
+    }
+  for (const n of notes) {
+    const c = channels.get(n.channel);
+    c.notes += 1;
+    c.lowest = Math.min(c.lowest, n.pitch);
+    c.highest = Math.max(c.highest, n.pitch);
+  }
+  return {
+    durationSeconds: map.ticksToSeconds(lastTick),
+    lastTick,
+    tempoChanges: map.changes,
+    notes,
+    channels: [...channels.values()].sort((a, b) => a.channel - b.channel).map((c) => ({ ...c, programs: [...c.programs] })),
+    eventCount: smf.tracks.reduce((n, t) => n + t.events.length, 0),
+  };
+}
+
+// ---------------------------------------------------------------- writing
+
+/** Bytes for a channel message. Channel is 0–15; data bytes are masked to 7 bits by the caller's validation. */
+export function channelBytes(type, channel, ...data) {
+  const code = Object.entries(CHANNEL_MESSAGES).find(([, v]) => v.type === type);
+  if (!code) throw new RangeError(`Unknown channel message ${type}`);
+  if (!Number.isInteger(channel) || channel < 0 || channel > 15) throw new RangeError('MIDI channel must be 0 to 15.');
+  if (data.length !== code[1].length || data.some((b) => !Number.isInteger(b) || b < 0 || b > 127)) throw new RangeError(`${type} needs ${code[1].length} data byte(s) from 0 to 127.`);
+  return [(Number(code[0]) << 4) | channel, ...data];
+}
+
+/** Bytes for a meta event (without delta). */
+export function metaBytes(type, data) {
+  return [0xff, type, ...encodeVlq(data.length), ...data];
+}
+
+export const tempoMeta = (bpm) => {
+  const us = Math.round(60_000_000 / bpm);
+  if (us < 1 || us > 0xffffff) throw new RangeError('Tempo is out of range for a MIDI file.');
+  return metaBytes(0x51, [us >> 16, (us >> 8) & 0xff, us & 0xff]);
+};
+export const timeSignatureMeta = (numerator, denominator) => metaBytes(0x58, [numerator, Math.log2(denominator), 24, 8]);
+export const textMeta = (type, text) => metaBytes(type, Array.from(new TextEncoder().encode(text)));
+
+/** Re-creates the bytes of a parsed event (without delta). Used to write a modified parse back out. */
+export function eventBytes(event) {
+  if (event.kind === 'channel') return [event.status, ...event.data];
+  if (event.kind === 'meta') return metaBytes(event.metaType, Array.from(event.data));
+  return [event.status, ...encodeVlq(event.data.length), ...event.data];
+}
+
+/**
+ * Writes a Standard MIDI File.
+ * tracks: arrays of { tick, bytes } (bytes without delta). Events are sorted by tick with a stable sort,
+ * so callers control same-tick order. End of Track is appended (any earlier End of Track is dropped).
+ * division: ticks per quarter note (number) or the raw parsed division object.
+ */
+export function writeSmf({ format = 1, division = 480, tracks }) {
+  if (![0, 1, 2].includes(format)) throw new RangeError('Format must be 0, 1 or 2.');
+  if (format === 0 && tracks.length !== 1) throw new RangeError('Format 0 needs exactly one track.');
+  let divisionWord;
+  if (typeof division === 'number') {
+    if (!Number.isInteger(division) || division < 1 || division > 0x7fff) throw new RangeError('Ticks per quarter must be 1 to 32,767.');
+    divisionWord = division;
+  } else if (division.type === 'ppq') divisionWord = division.ticksPerQuarter;
+  else divisionWord = (((256 - division.framesPerSecond) & 0xff) << 8) | division.ticksPerFrame;
+  const out = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, format, tracks.length >> 8, tracks.length & 0xff, divisionWord >> 8, divisionWord & 0xff];
+  for (const track of tracks) {
+    const events = track
+      .map((e, i) => ({ ...e, i }))
+      .filter((e) => !(e.bytes[0] === 0xff && e.bytes[1] === 0x2f))
+      .sort((a, b) => a.tick - b.tick || a.i - b.i);
+    const body = [];
+    let last = 0;
+    for (const e of events) {
+      if (!Number.isInteger(e.tick) || e.tick < 0) throw new RangeError('Event ticks must be non-negative integers.');
+      body.push(...encodeVlq(e.tick - last), ...e.bytes);
+      last = e.tick;
+    }
+    const endTick = Math.max(last, ...track.filter((e) => e.bytes[0] === 0xff && e.bytes[1] === 0x2f).map((e) => e.tick));
+    body.push(...encodeVlq(endTick - last), 0xff, 0x2f, 0x00);
+    const n = body.length;
+    out.push(0x4d, 0x54, 0x72, 0x6b, (n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff);
+    for (let i = 0; i < n; i += 8192) out.push(...body.slice(i, i + 8192));
+  }
+  return Uint8Array.from(out);
+}
+
+/** Re-serializes a parsed file, optionally transforming each event. Returns new bytes. */
+export function rewriteSmf(smf, transform = (e) => e) {
+  return writeSmf({
+    format: smf.format <= 2 ? smf.format : 1,
+    division: smf.division,
+    tracks: smf.tracks.map((t) =>
+      t.events
+        .map((e) => transform(e))
+        .filter(Boolean)
+        .map((e) => ({ tick: e.tick, bytes: eventBytes(e) })),
+    ),
+  });
+}
+
+// ---------------------------------------------------------------- General MIDI program names (GM Level 1 sound set)
+
+export const GM_PROGRAMS = [
+  'Acoustic Grand Piano', 'Bright Acoustic Piano', 'Electric Grand Piano', 'Honky-tonk Piano', 'Electric Piano 1', 'Electric Piano 2', 'Harpsichord', 'Clavi',
+  'Celesta', 'Glockenspiel', 'Music Box', 'Vibraphone', 'Marimba', 'Xylophone', 'Tubular Bells', 'Dulcimer',
+  'Drawbar Organ', 'Percussive Organ', 'Rock Organ', 'Church Organ', 'Reed Organ', 'Accordion', 'Harmonica', 'Tango Accordion',
+  'Acoustic Guitar (nylon)', 'Acoustic Guitar (steel)', 'Electric Guitar (jazz)', 'Electric Guitar (clean)', 'Electric Guitar (muted)', 'Overdriven Guitar', 'Distortion Guitar', 'Guitar Harmonics',
+  'Acoustic Bass', 'Electric Bass (finger)', 'Electric Bass (pick)', 'Fretless Bass', 'Slap Bass 1', 'Slap Bass 2', 'Synth Bass 1', 'Synth Bass 2',
+  'Violin', 'Viola', 'Cello', 'Contrabass', 'Tremolo Strings', 'Pizzicato Strings', 'Orchestral Harp', 'Timpani',
+  'String Ensemble 1', 'String Ensemble 2', 'Synth Strings 1', 'Synth Strings 2', 'Choir Aahs', 'Voice Oohs', 'Synth Voice', 'Orchestra Hit',
+  'Trumpet', 'Trombone', 'Tuba', 'Muted Trumpet', 'French Horn', 'Brass Section', 'Synth Brass 1', 'Synth Brass 2',
+  'Soprano Sax', 'Alto Sax', 'Tenor Sax', 'Baritone Sax', 'Oboe', 'English Horn', 'Bassoon', 'Clarinet',
+  'Piccolo', 'Flute', 'Recorder', 'Pan Flute', 'Blown Bottle', 'Shakuhachi', 'Whistle', 'Ocarina',
+  'Lead 1 (square)', 'Lead 2 (sawtooth)', 'Lead 3 (calliope)', 'Lead 4 (chiff)', 'Lead 5 (charang)', 'Lead 6 (voice)', 'Lead 7 (fifths)', 'Lead 8 (bass + lead)',
+  'Pad 1 (new age)', 'Pad 2 (warm)', 'Pad 3 (polysynth)', 'Pad 4 (choir)', 'Pad 5 (bowed)', 'Pad 6 (metallic)', 'Pad 7 (halo)', 'Pad 8 (sweep)',
+  'FX 1 (rain)', 'FX 2 (soundtrack)', 'FX 3 (crystal)', 'FX 4 (atmosphere)', 'FX 5 (brightness)', 'FX 6 (goblins)', 'FX 7 (echoes)', 'FX 8 (sci-fi)',
+  'Sitar', 'Banjo', 'Shamisen', 'Koto', 'Kalimba', 'Bag pipe', 'Fiddle', 'Shanai',
+  'Tinkle Bell', 'Agogo', 'Steel Drums', 'Woodblock', 'Taiko Drum', 'Melodic Tom', 'Synth Drum', 'Reverse Cymbal',
+  'Guitar Fret Noise', 'Breath Noise', 'Seashore', 'Bird Tweet', 'Telephone Ring', 'Helicopter', 'Applause', 'Gunshot',
+];
