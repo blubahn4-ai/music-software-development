@@ -1,0 +1,25 @@
+/* MIDI chord generator (/tools/midi-chord-generator/) */
+.cg { display: grid; gap: .75rem; margin: 1.5rem 0; }
+.cg h2, .cg h3 { margin: .5rem 0 0; }
+.cg label { display: block; font-size: .95rem; }
+.cg select, .cg input { width: 100%; }
+.cg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem 1rem; }
+.cg-wide { grid-column: span 2; }
+.cg-chords { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.cg-chord { border: 1px solid var(--line); border-radius: .75rem; padding: .5rem .85rem .75rem; display: grid; gap: .25rem; }
+.cg-chord-title { margin: 0; font-weight: 700; color: var(--ink); }
+.cg-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .25rem 1rem; }
+.cg-remove { justify-self: start; background: transparent; color: var(--accent); border: 1px solid var(--line); }
+.cg-remove:disabled { opacity: .45; }
+.cg .actions button { margin: 0; }
+.cg-result { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.cg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; padding: .75rem 1rem; }
+.cg-card h3 { margin: 0 0 .35rem; font-size: 1.35rem; }
+.cg-roman { color: var(--accent); margin-right: .25rem; }
+.cg-card p { margin: 0 0 .5rem; font-size: .95rem; }
+.cg-card dl { margin: 0; }
+.cg-card dt { font-weight: 700; font-size: .85rem; color: var(--muted); }
+.cg-card dd { margin: 0 0 .35rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 650px) {
+  .cg-wide { grid-column: auto; }
+}

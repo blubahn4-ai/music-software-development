@@ -1,0 +1,59 @@
+/* MIDI player with piano roll */
+.mp [hidden] { display: none !important; }
+.mp { min-width: 0; }
+.mp-drop {
+  border: 2px dashed var(--line);
+  border-radius: .8rem;
+  padding: 1rem;
+  display: grid;
+  gap: .6rem;
+  justify-items: start;
+}
+.mp-drop.is-over { border-color: var(--accent); background: #2c2a44; }
+.mp-drop p { margin: 0; }
+.mp-drop label { font-weight: 700; }
+.mp-drop input[type="file"] { max-width: 100%; padding: .45rem 0; }
+.mp-status { min-height: 1.6em; margin: .8rem 0 .2rem; }
+.mp-error:not(:empty) {
+  border: 1px solid #ff8f8f;
+  background: #3a1f2a;
+  border-radius: .6rem;
+  padding: .2rem 1rem;
+  margin: .5rem 0;
+}
+.mp-error p { color: #ffd6d6; }
+.mp-info { color: var(--ink); overflow-wrap: anywhere; }
+.mp-transport { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+.mp-transport button { min-width: 6rem; }
+.mp-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.mp-seek { margin: .8rem 0 .4rem; }
+.mp input[type="range"] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  accent-color: var(--accent);
+}
+.mp-roll-wrap { border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; background: #14131f; }
+#mp-roll { display: block; width: 100%; height: 360px; cursor: pointer; touch-action: pan-y; }
+.mp-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: .6rem 1.2rem; align-items: end; margin-top: .8rem; }
+.mp-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.mp-check label { display: inline; margin: 0; }
+.mp-check input[type="checkbox"] { width: 1.4rem; height: 1.4rem; min-height: 0; margin: 0; padding: 0; flex: none; }
+.mp-check label { padding: .6rem 0; cursor: pointer; }
+.mp-hint { font-size: .92rem; }
+.mp-channels { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
+.mp-channels li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; max-width: none; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.mp-channels li.is-silent .mp-channel-name { opacity: .55; text-decoration: line-through; }
+.mp-swatch { width: 1rem; height: 1rem; border-radius: .25rem; flex: none; }
+.mp-channel-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.mp-channel-buttons { display: flex; gap: .5rem; }
+.mp-toggle { background: transparent; color: var(--accent); border: 1px solid var(--accent); min-width: 4.5rem; }
+.mp-toggle[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
+@media (max-width: 650px) {
+  #mp-roll { height: 280px; }
+}
