@@ -207,4 +207,4 @@ export async function build({ outDir = 'dist', indexable = process.env.SITE_INDE
   return { pages, downloads };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await build();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await build();
