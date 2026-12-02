@@ -1,9 +1,49 @@
 # Music Software Development
 
-Original MIDI and audio programming guides, a MIDI note calculator with tone playback, and a 16-step sequencer that exports a format 0 Standard MIDI File. All tool processing is local to the browser.
+Original MIDI and audio programming guides plus free browser tools for MIDI files. Every tool runs locally in the browser: files are never uploaded, and there are no accounts, paid APIs or build dependencies.
 
-Run `npm test` and `npm run build` with Node 22 or newer. Serve `dist` with a static HTTP server. The default build is noindex. Set `SITE_INDEXING=approved` only in the production build to emit the canonical URLs and sitemap.
+## Tools
 
-The static site uses the MIT-licensed Simple.css template by Kev Quirk, vendored with its license under `src/vendor/`. There are no build dependencies, service keys, databases or paid APIs.
+| URL | What it does |
+| --- | --- |
+| `/tools/midi-file-analyzer/` | Track, tempo, channel, note and event inspection with byte offsets, filters and CSV export |
+| `/tools/midi-player/` | MIDI file player with a canvas piano roll, mute/solo, seek and a built-in synth |
+| `/tools/midi-transposer/` | Transposes a .mid file by semitones, skips drums, updates key signatures, downloads the result |
+| `/tools/midi-chord-generator/` | Diatonic chords and progressions with correct spelling, playback and .mid export |
+| `/tools/midi-cc-chart/` | Searchable chart of all 128 CCs, RPNs, message bytes and copy-as-hex, with `#cc-N` deep links |
+| `/tools/bpm-delay-calculator/` | BPM to milliseconds, Hz and samples for straight, dotted and triplet notes; bar length; ms to BPM |
+| `/tools/metronome/` | Look-ahead Web Audio metronome with accents, subdivisions and tap tempo |
+| `/tools/midi-note/` | MIDI note number, name and frequency calculator |
+| `/tools/step-sequencer/` | 16-step sequencer that exports a format 0 Standard MIDI File |
+| `/midi-test-files/` | 15 small, generated MIDI test files (edge cases such as running status, SMPTE division, long deltas) |
 
-See [Cloudflare and Search Console handoff](docs/LAUNCH.md) and [historical URL audit and SEO baseline](docs/SEO-BASELINE.md).
+## Guides
+
+`/midi-tutorial/`, `/midi-messages/`, `/web-midi-api/`, `/midi-files/`, `/midi-troubleshooting/`, `/web-audio-timing/`, `/music-data-structures/`, `/musicxml-basics/`, `/music-sdk/`. The hubs are `/guides/` and `/tools/`.
+
+Code shown in the guides comes from `src/examples/` (copied in at build time from `// #region` blocks) and is covered by `test/guides.test.mjs`.
+
+## Layout
+
+- `build.mjs`: static build. It discovers every `site/pages/*.mjs` module, and writes the pages, `_headers` (CSP and security headers), `_redirects`, robots.txt, the sitemap and generated downloads.
+- `site/pages/`: one module per page (`path`, `kind`, `title`, `description`, `card`, `related`, `scripts`, `styles`, `content`).
+- `site/downloads.mjs`: generated MIDI test files, built from code so their bytes can be reviewed and tested.
+- `src/lib/smf.mjs`: the shared Standard MIDI File reader and writer.
+- `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import.
+
+## Commands
+
+Use Node 22 or newer.
+
+```sh
+npm test         # library, tool, guide-code and site-integrity tests
+npm run build    # default build: noindex everywhere, no sitemap
+SITE_INDEXING=approved INDEXNOW_KEY=2aca4eef9888b28c749e8900ee8cb1a4 npm run build   # production build
+node scripts/verify-production.mjs   # check the live site against this repository
+```
+
+Releases go through GitHub Actions to the existing Cloudflare Pages project. See [docs/RELEASE.md](docs/RELEASE.md).
+
+The site uses the MIT-licensed Simple.css template by Kev Quirk, vendored with its license under `src/vendor/`.
+
+See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), and [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md).

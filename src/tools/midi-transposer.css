@@ -1,0 +1,29 @@
+/* MIDI transposer (/tools/midi-transposer/) */
+.xp { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.xp h2 { margin: 0; }
+.xp label { display: block; }
+.xp input[type="file"] { width: 100%; max-width: 100%; }
+.xp-drop { border: 2px dashed var(--line); border-radius: .75rem; padding: 1rem; }
+.xp-drop.xp-over { border-color: var(--accent); background: #2c2a45; }
+.xp-hint { margin: .25rem 0 0; font-size: .9rem; }
+.xp-row { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+.xp-field input { width: 9rem; }
+.xp-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.xp-buttons button { min-width: 44px; margin: 0; }
+.xp-interval { margin: 0; color: var(--ink); }
+.xp-options { display: grid; gap: .25rem; }
+.xp fieldset { margin: .5rem 0 0; padding: .5rem 1rem; }
+.xp legend { padding: 0 .25rem; }
+.xp .xp-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; cursor: pointer; }
+.xp .xp-check input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; padding: 0; margin: 0; }
+.xp-report { border-top: 1px solid var(--line); padding-top: .5rem; }
+.xp-report h3 { margin: .5rem 0; }
+.xp-report dl { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: .35rem 1rem; margin: 0; }
+.xp-report dt { font-weight: 700; }
+.xp-report dd { margin: 0; overflow-wrap: anywhere; }
+.xp-warnings { margin: .75rem 0 0; color: #ffd28a; }
+.xp-warnings:empty { display: none; }
+@media (max-width: 650px) {
+  .xp-report dl { grid-template-columns: minmax(0, 1fr); }
+  .xp-report dd { margin-bottom: .4rem; }
+}

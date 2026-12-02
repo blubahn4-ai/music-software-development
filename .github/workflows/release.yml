@@ -1,0 +1,76 @@
+# GitHub → Cloudflare release for music-software-development.com.
+# Pull requests: tests and both builds. Pushes to main (and manual runs): the same, then deploy the
+# production build to the EXISTING Pages project (Direct Upload; never creates a new project) and
+# verify the live site. Requires one repository secret: CLOUDFLARE_API_TOKEN (Account → Cloudflare Pages: Edit).
+name: release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  PAGES_PROJECT: music-software-development
+  CLOUDFLARE_ACCOUNT_ID: 7d7df14aed4aa365c363404ba8c4479d
+  # Public by design: IndexNow verifies ownership by fetching https://music-software-development.com/<key>.txt
+  INDEXNOW_KEY: 2aca4eef9888b28c749e8900ee8cb1a4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm test
+      - name: Default build stays noindex
+        run: |
+          npm run build
+          grep -q 'Disallow: /' dist/robots.txt
+          test ! -f dist/sitemap.xml
+      - name: Production build
+        run: SITE_INDEXING=approved npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-dist
+          path: dist
+          retention-days: 14
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-dist
+          path: dist
+      - name: Check the deploy credential is configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret (Cloudflare Pages: Edit) to deploy."
+            exit 1
+          fi
+      - name: Deploy to the existing Pages project (production branch)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.163.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$(git log -1 --format=%s)"
+      - name: Verify production
+        run: node scripts/verify-production.mjs --wait 120
