@@ -143,7 +143,8 @@ export function renderPage(page, pages, { indexable }) {
   const scripts = (page.scripts ?? []).map((src) => '<script type="module" src="' + src + '"></script>').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
-    '<link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' + (missing ? '' : structuredData(page)) +
+    '<link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
+    (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + (missing ? '' : structuredData(page)) +
     '</head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
     '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';
