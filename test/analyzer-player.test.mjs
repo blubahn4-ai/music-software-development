@@ -215,3 +215,20 @@ test('synth parameter helpers', () => {
   assert.equal(drumVoice(42).kind, 'hat');
   assert.equal(drumVoice(81).kind, 'click');
 });
+
+test('analyzer chunk layout and JSON export', async () => {
+  const { chunkLayout, toJson } = await import('../src/tools/midi-file-analyzer.mjs');
+  const { default: downloads } = await import('../site/downloads.mjs');
+  const { parseSmf: parse } = await import('../src/lib/smf.mjs');
+  const bytes = downloads.find((d) => d.file === 'format-1-two-tracks.mid').bytes;
+  const smf = parse(bytes);
+  const layout = chunkLayout(bytes, smf);
+  assert.deepEqual(layout.rows.map((r) => [r.id, r.offset]), [['MThd', 0], ['MTrk', 14], ['MTrk', 14 + 8 + smf.tracks[0].length]]);
+  assert.equal(layout.headerHex, '4D 54 68 64 00 00 00 06 00 01 00 02 01 E0');
+  assert.match(layout.rows[2].contents, /Melody/);
+  const json = JSON.parse(toJson(smf, { fileName: 'x.mid' }));
+  assert.equal(json.format, 1);
+  assert.equal(json.division.ticksPerQuarter, 480);
+  assert.equal(json.tracks[1].events.filter((e) => e.type === 'noteOn').length, 4);
+  assert.ok(Array.isArray(json.tracks[0].events[0].data));
+});

@@ -11,7 +11,7 @@ export default {
     name: 'MIDI player with piano roll',
     summary: 'Open a .mid file, watch its notes on a piano roll and hear a quick preview with per-channel mute and solo.',
   },
-  related: ['/web-audio-timing/', '/midi-files/', '/tools/step-sequencer/', '/tools/midi-file-analyzer/', '/midi-test-files/'],
+  related: ['/web-audio-timing/', '/midi-files/', '/tools/step-sequencer/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/musicxml-to-midi/'],
   scripts: ['/assets/tools/midi-player.mjs'],
   styles: ['/assets/tools/midi-player.css'],
   content: `<h1>MIDI player with piano roll</h1>

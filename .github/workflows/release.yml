@@ -74,3 +74,6 @@ jobs:
         run: npx --yes wrangler@4.163.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$(git log -1 --format=%s)"
       - name: Verify production
         run: node scripts/verify-production.mjs --wait 120
+      - name: Submit the sitemap to IndexNow
+        continue-on-error: true
+        run: node scripts/submit-indexnow.mjs dist

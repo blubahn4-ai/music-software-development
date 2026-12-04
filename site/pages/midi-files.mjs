@@ -9,7 +9,7 @@ export default {
   description: 'The Standard MIDI File format byte by byte: MThd/MTrk chunks, formats 0–2, PPQ and SMPTE division, VLQ delta times, meta events, and a tested reader/writer.',
   updated: '2026-12-02',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
-  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
+  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/'],
   content: `<h1>Standard MIDI File format</h1>
 <p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
@@ -44,7 +44,7 @@ export default {
 <tr><td>1</td><td>1 or more, played together</td><td>Parallel tracks sharing one timeline. The first track conventionally holds the tempo map (a “conductor track”)</td><td>DAW export: one track per instrument</td></tr>
 <tr><td>2</td><td>1 or more, independent</td><td>Each track is a separate sequence with its own timing</td><td>Rare; pattern collections</td></tr>
 </tbody></table></figure>
-<p>Format 1 matters for imports. Many DAWs map each track to a DAW track. A format 0 file arrives as a single track containing several channels, and some importers offer to split it by channel. See <a href="/midi-troubleshooting/#file-import">files that import incorrectly</a>.</p>
+<p>Format 1 matters for imports. Many DAWs map each track to a DAW track. A format 0 file arrives as a single track containing several channels, and some importers offer to split it by channel. See <a href="/midi-troubleshooting/#file-import">files that import incorrectly</a>. To change a file between format 0 and format 1, use the <a href="/tools/midi-format-converter/">MIDI type 0 and type 1 converter</a>; to turn a file into sheet music, the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>
 
 <h2 id="division">Division: PPQ or SMPTE</h2>
 <p>If bit 15 of the division word is 0, the remaining 15 bits are <strong>ticks per quarter note</strong> (PPQ, also called TPQN). Common values are 96, 192, 480 and 960. Real time then depends on the tempo map: <code>seconds = ticks × microsecondsPerQuarter / PPQ / 1,000,000</code>, summed segment by segment across tempo changes. The <a href="/music-data-structures/#tempo-map">tempo map function</a> does exactly that, and the <a href="/tools/midi-tick-calculator/">MIDI tick calculator</a> converts single values.</p>

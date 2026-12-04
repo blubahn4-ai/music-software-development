@@ -8,6 +8,7 @@ Production is the existing Cloudflare Pages project **`music-software-developmen
 2. Merge to `main`. The same workflow runs again, then:
    - deploys that exact production build with `wrangler pages deploy dist --project-name=music-software-development --branch=main` (Wrangler pinned to 4.163.0);
    - runs `node scripts/verify-production.mjs --wait 120`, which checks every page (200, self-canonical, indexable), sitemap contents, robots.txt, the IndexNow key file, the four legacy redirects, a real 404, www → apex with path and query, pages.dev noindex, the CSP header, every page's scripts and styles, and every generated download.
+   - submits every sitemap URL to IndexNow with `node scripts/submit-indexnow.mjs dist` (Bing, Yandex, Seznam, Naver and other IndexNow engines). It first checks that the live key file matches, and the step is `continue-on-error`, so an IndexNow refusal is visible in the log but never fails a deploy. Google does not use IndexNow; it reads the sitemap listed in robots.txt.
 3. If verification fails, the run fails. Roll back in the Cloudflare dashboard (Workers & Pages → music-software-development → Deployments → previous production deployment → Rollback), fix, and merge again.
 
 Manual run: Actions → release → Run workflow (deploys the current `main`).

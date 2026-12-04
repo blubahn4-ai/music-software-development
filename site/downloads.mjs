@@ -274,6 +274,30 @@ const files = [
     }),
     expect: { format: 0, tracks: 1, division: '480 ticks per quarter note', notes: 3, durationSeconds: 1.5, checks: ['Key signature B♭ major, time signature 3/4', 'Lyrics "Do", "re", "mi" at 0, 0.5 and 1 s'] },
   },
+  {
+    file: 'format-0-three-channels.mid',
+    title: 'Format 0 with three channels',
+    description:
+      'A two-bar band arrangement in one track, the way hardware players and karaoke files store it: piano chords on channel 1 (program 0), a bass line on channel 2 (program 33, Electric Bass (finger)) and a kick, snare and hi-hat pattern on channel 10. Use it to test splitting a format 0 file into one track per channel. 120 BPM, 4/4, 4 seconds.',
+    bytes: writeSmf({
+      format: 0,
+      division: PPQ,
+      tracks: [
+        [
+          meta(0, textMeta(0x03, 'Three channels')),
+          meta(0, tempoMeta(120)),
+          meta(0, timeSignatureMeta(4, 4)),
+          { tick: 0, bytes: channelBytes('programChange', 0, 0) },
+          { tick: 0, bytes: channelBytes('programChange', 1, 33) },
+          ...[[60, 64, 67], [57, 60, 64]].flatMap((chord, bar) => chord.flatMap((p) => note(bar * 1920, 1920, p, 80, 0))),
+          ...[36, 36, 43, 43, 33, 33, 40, 40].flatMap((p, i) => note(i * 480, 480, p, 100, 1)),
+          ...Array.from({ length: 16 }, (_, i) => note(i * 240, 120, 42, 70, 9)).flat(),
+          ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((beat) => note(beat * 480, 120, beat % 2 ? 38 : 36, 110, 9)),
+        ],
+      ],
+    }),
+    expect: { format: 0, tracks: 1, division: '480 ticks per quarter note', notes: 38, durationSeconds: 4, checks: ['Channels 1, 2 and 10', 'Splitting by channel gives a conductor track plus three tracks'] },
+  },
 ];
 
 export default files;

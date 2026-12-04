@@ -1,5 +1,6 @@
 import { code, snippet } from '../../src/examples/source.mjs';
 import { toMusicXml } from '../../src/examples/musicxml.mjs';
+import samples from '../musicxml-samples.mjs';
 
 const SKELETON = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN"
@@ -95,6 +96,72 @@ const USAGE = `toMusicXml({
   ],
 });`;
 
+
+const VOICES = `<measure number="1">
+  <!-- voice 1: a dotted half note -->
+  <note><pitch><step>G</step><octave>3</octave></pitch><duration>3</duration><voice>1</voice><type>half</type><dot/></note>
+  <!-- go back to the start of the measure -->
+  <backup><duration>3</duration></backup>
+  <!-- voice 2: quarter + half, under the same beats -->
+  <note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>2</voice><type>quarter</type></note>
+  <note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><type>half</type></note>
+</measure>`;
+
+const REPEATS = `<measure number="1">
+  <barline location="left"><repeat direction="forward"/></barline>
+  ...
+</measure>
+<measure number="3">
+  <barline location="left"><ending number="1" type="start">1.</ending></barline>
+  ...
+  <barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline>
+</measure>
+<measure number="4">
+  <barline location="left"><ending number="2" type="start">2.</ending></barline>
+  ...
+  <barline location="right"><ending number="2" type="discontinue"/></barline>
+</measure>`;
+
+const TRANSPOSE = `<attributes>
+  <key><fifths>2</fifths></key>          <!-- written in D major -->
+  <transpose>
+    <diatonic>-1</diatonic>              <!-- written D sounds C: one step down -->
+    <chromatic>-2</chromatic>            <!-- two semitones down -->
+  </transpose>
+</attributes>`;
+
+const PERCUSSION = `<score-part id="P1">
+  <part-name>Drum Set</part-name>
+  <score-instrument id="P1-X1"><instrument-name>Bass Drum</instrument-name></score-instrument>
+  <midi-instrument id="P1-X1">
+    <midi-channel>10</midi-channel>
+    <midi-unpitched>37</midi-unpitched>   <!-- 1-based: MIDI note 36 -->
+  </midi-instrument>
+</score-part>
+...
+<note>
+  <unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched>
+  <duration>1</duration>
+  <instrument id="P1-X1"/>
+  <type>eighth</type>
+</note>`;
+
+const CONTAINER = `<?xml version="1.0" encoding="UTF-8"?>
+<container>
+  <rootfiles>
+    <rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/>
+  </rootfiles>
+</container>`;
+
+const escapeHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const sampleList = samples.map((x) => `<section class="tf-file" aria-labelledby="sample-${x.file.replace('.', '-')}">
+<h3 id="sample-${x.file.replace('.', '-')}">${escapeHtml(x.title)}</h3>
+<p>${escapeHtml(x.description)}</p>
+<p>A correct converter plays ${x.expect.notes} note${x.expect.notes === 1 ? '' : 's'} in ${x.expect.parts} part${x.expect.parts === 1 ? '' : 's'} over ${x.expect.playedMeasures} measure${x.expect.playedMeasures === 1 ? '' : 's'}, lasting ${x.expect.durationSeconds} seconds; the first MIDI notes are ${x.expect.pitches.join(', ')}.</p>
+<p class="tf-download"><a href="/downloads/${x.file}" download>Download ${x.file}</a> (${x.bytes.length.toLocaleString('en')} bytes)</p>
+${x.file.endsWith('.musicxml') ? `<details><summary>Show the MusicXML</summary><pre><code>${escapeHtml(x.xml)}</code></pre></details>` : ''}
+</section>`).join('\n');
+
 // Generated at build time by the same function the page shows, so the output below is real.
 const generated = toMusicXml({
   ppq: 480,
@@ -115,11 +182,11 @@ export default {
   path: '/musicxml-basics/',
   kind: 'guide',
   order: 100,
-  title: 'MusicXML basics for programmers',
-  description: 'Write MusicXML from code: a score-partwise skeleton, divisions and duration math, chords, ties, alter vs accidental, and a tested MIDI-ticks converter.',
-  updated: '2026-12-02',
+  title: 'MusicXML basics: a tutorial with example files',
+  description: 'Learn MusicXML by example: score-partwise structure, divisions, chords, ties, voices, repeats, transposing and drum parts, with sample files and MIDI converters.',
+  updated: '2026-12-04',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
-  related: ['/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-note/', '/tools/midi-chord-generator/'],
+  related: ['/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
   content: `<h1>MusicXML basics for programmers</h1>
 <p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
 
@@ -180,6 +247,26 @@ ${snippet('musicxml.mjs', 'note-xml')}
 <p>The printed type comes from the length in quarter notes, and dotted values are 1.5 and 1.75 times a plain value. Anything else (a quarter tied to a sixteenth, a triplet) needs ties or a tuplet:</p>
 ${snippet('musicxml.mjs', 'note-type')}
 
+<h2 id="voices">Two voices on one staff: backup and forward</h2>
+<p>A measure is read left to right with a time cursor. Each note without <code>&lt;chord/&gt;</code> moves the cursor forward by its duration. To write a second rhythm under the first, such as a bass line under a held note, move the cursor back with <code>&lt;backup&gt;</code> and give the notes a different <code>&lt;voice&gt;</code>. <code>&lt;forward&gt;</code> moves the cursor ahead without printing a rest. In 3/4 with divisions 1:</p>
+${code(VOICES)}
+<p>After the second voice the cursor is back at 3, the end of the measure. Every voice in a measure should add up to the same length; when one does not, notation programs show the measure as too long or too short. Separate staves of a piano part work the same way, with <code>&lt;staff&gt;2&lt;/staff&gt;</code> on the notes of the lower staff.</p>
+<h2 id="repeats">Repeats and first and second endings</h2>
+<p>Repeat signs and volta brackets are <code>&lt;barline&gt;</code> elements. A forward repeat goes on the left barline of the first repeated measure, a backward repeat on the right barline of the last. An <code>&lt;ending&gt;</code> starts on the left barline of a first- or second-time bar and stops on its right barline; <code>type="discontinue"</code> draws the last ending without a closing hook.</p>
+${code(REPEATS)}
+<p>These measures play in the order 1, 2, 3, 1, 2, 4. A <code>times</code> attribute on the backward repeat (<code>&lt;repeat direction="backward" times="3"/&gt;</code>) plays the section more than twice. Software that turns a score into sound, such as the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>, has to unfold these marks into a list of measures.</p>
+<h2 id="transpose">Transposing instruments</h2>
+<p>MusicXML stores <em>written</em> pitch for transposing instruments, the way the player reads it. The part’s <code>&lt;transpose&gt;</code> element says how to get from written to sounding pitch. A B♭ clarinet sounds a major second lower than written:</p>
+${code(TRANSPOSE)}
+<p>A written D4 (MIDI 62) sounds as C4 (60): add <code>chromatic</code>, plus 12 × <code>octave-change</code> if present. Forgetting this is the most common reason a converted wind or brass part plays in the wrong key.</p>
+<h2 id="percussion">Drum parts: unpitched notes</h2>
+<p>Drum notes have no pitch. <code>&lt;unpitched&gt;</code> gives the position on the five-line staff, and <code>&lt;instrument&gt;</code> points to the instrument the note plays. The part list maps each instrument to a General MIDI drum with <code>&lt;midi-unpitched&gt;</code>, counted from 1:</p>
+${code(PERCUSSION)}
+<h2 id="mxl">Compressed MusicXML (.mxl)</h2>
+<p>A <code>.mxl</code> file is a ZIP archive. It contains the score and a file <code>META-INF/container.xml</code> that names it, and may also contain images or other files. To read one, open the ZIP, read the container, and parse the file in its first <code>&lt;rootfile&gt;</code>:</p>
+${code(CONTAINER)}
+<p>Uncompressed files use the extension <code>.musicxml</code> (older files often use <code>.xml</code>) and the media type <code>application/vnd.recordare.musicxml+xml</code>.</p>
+
 <h2 id="convert">Converting MIDI ticks to MusicXML</h2>
 <p>Putting the pieces together: this function converts one voice of tick-based notes into a complete document. Notes that start together become chords, gaps become rests, and anything crossing a barline is split and tied.</p>
 ${snippet('musicxml.mjs', 'convert')}
@@ -189,9 +276,14 @@ ${code(USAGE)}
 ${code(generated)}
 <p>The shortest unit needed is half a beat (the 1.5-beat rest and the eighth-note pieces), so divisions = 2. The last note starts halfway through beat 4 of bar 1, so it is split into two tied eighth notes. The rest that fills bar 2 is 3.5 beats long, which prints as a double-dotted half rest. The site’s tests check that each measure adds up to four quarter notes and that the tags balance.</p>
 
+<h2 id="samples">MusicXML example files</h2>
+<p>These small scores each show one idea from this page. They are written by hand, free to use for any purpose, and the site’s tests convert every one to MIDI and check the result, so you can use them as fixtures for your own reader. Open them in MuseScore or another notation program, or convert them with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</p>
+${sampleList}
+<p>For larger and stranger test cases, the <a href="https://www.w3.org/2021/06/musicxml40/">MusicXML 4.0 specification</a> includes an example for every element, and the LilyPond project maintains an unofficial MusicXML test suite.</p>
+
 <h2 id="limits">What this example leaves out</h2>
 <ul>
-<li><strong>Multiple voices</strong> in one staff: write voice 1, then <code>&lt;backup&gt;</code> by a measure’s duration, then voice 2.</li>
+<li><strong>Multiple voices</strong> in one staff: write voice 1, then <code>&lt;backup&gt;</code> by a measure’s duration, then voice 2, as shown <a href="#voices">above</a>. The <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a> does this for overlapping notes.</li>
 <li><strong>Tuplets</strong>: <code>&lt;time-modification&gt;</code> plus <code>&lt;tuplet&gt;</code> notations. The durations are already correct if divisions allows them.</li>
 <li><strong>Grand staff</strong>: <code>&lt;staves&gt;2&lt;/staves&gt;</code> in attributes and <code>&lt;staff&gt;</code> on each note.</li>
 <li><strong>Pickup measures</strong>: <code>&lt;measure implicit="yes"&gt;</code>, often numbered 0.</li>

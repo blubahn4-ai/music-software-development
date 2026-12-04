@@ -6,7 +6,7 @@ export default {
   description: 'Transpose a MIDI file by up to two octaves in your browser. Drums stay put, Note Offs stay matched and key signatures are respelled. Nothing is uploaded.',
   updated: '2026-12-02',
   card: { rank: 5, name: 'MIDI transposer', summary: 'Shift every note in a .mid file up or down, keep drums in place and download the result.' },
-  related: ['/midi-messages/', '/tools/midi-note/', '/midi-files/', '/tools/midi-file-analyzer/', '/midi-test-files/'],
+  related: ['/midi-messages/', '/tools/midi-note/', '/midi-files/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-format-converter/'],
   scripts: ['/assets/tools/midi-transposer.mjs'],
   styles: ['/assets/tools/midi-transposer.css'],
   content: `<h1>MIDI transposer</h1>

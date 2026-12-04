@@ -39,7 +39,7 @@ export default {
   description: 'Compare Web Audio, Web MIDI, JUCE, RtMidi, PortMidi, libremidi and Python MIDI libraries, with licensing caveats and a checklist for choosing one.',
   updated: '2026-12-02',
   card: { rank: 9, name: 'Music software SDKs', summary: 'Compare browser and native audio and MIDI libraries, and pick one with a short checklist.', anchor: 'L004' },
-  related: ['/web-midi-api/', '/web-audio-timing/', '/midi-files/', '/musicxml-basics/', '/midi-tutorial/'],
+  related: ['/web-midi-api/', '/web-audio-timing/', '/midi-files/', '/musicxml-basics/', '/midi-tutorial/', '/tools/musicxml-to-midi/', '/tools/midi-to-musicxml/'],
   content: `<h1>Music software SDKs and APIs</h1>
 <p>Choose an API based on three things: where sound is made, how MIDI enters and leaves the app, and where users will run it. Below is a practical comparison of widely used options, the same task in three of them, and a checklist for deciding.</p>
 <p>Looking for the Music Notation Library (MNL) SDK formerly described at this address? See <a href="https://www.arpegemusic.com/music-sdk.htm">Arpege Music’s MNL SDK page</a>.</p>
