@@ -3,7 +3,7 @@ export default {
   kind: "tool",
   order: 50,
   title: "16-step MIDI sequencer",
-  description: "Play a one-bar melody in your browser and export the pattern as a Standard MIDI File.",
+  description: "Program a 16-step melody in your browser, play it back with Web Audio scheduling, and export the pattern as a Standard MIDI File (.mid).",
   updated: "2026-12-01",
   card: { rank: 2, name: "16-step MIDI sequencer", summary: "Build a one-bar melody, hear it, and export a .mid file." },
   related: ['/web-audio-timing/', '/midi-files/', '/tools/midi-player/', '/tools/metronome/', '/tools/midi-chord-generator/'],

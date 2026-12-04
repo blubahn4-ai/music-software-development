@@ -11,7 +11,7 @@ export default {
     name: 'MIDI file analyzer',
     summary: 'Inspect the tracks, channels, tempo changes and raw events of any Standard MIDI File, locally in your browser.',
   },
-  related: ['/midi-files/', '/midi-messages/', '/music-data-structures/', '/tools/midi-note/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/'],
+  related: ['/midi-files/', '/midi-messages/', '/music-data-structures/', '/tools/midi-note/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
   scripts: ['/assets/tools/midi-file-analyzer.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
   content: `<h1>MIDI file analyzer</h1>

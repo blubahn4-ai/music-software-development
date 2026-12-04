@@ -9,7 +9,7 @@ export default {
   description: 'The Standard MIDI File format byte by byte: MThd/MTrk chunks, formats 0–2, PPQ and SMPTE division, VLQ delta times, meta events, and a tested reader/writer.',
   updated: '2026-12-02',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
-  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/'],
+  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
   content: `<h1>Standard MIDI File format</h1>
 <p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
@@ -47,7 +47,7 @@ export default {
 <p>Format 1 matters for imports. Many DAWs map each track to a DAW track. A format 0 file arrives as a single track containing several channels, and some importers offer to split it by channel. See <a href="/midi-troubleshooting/#file-import">files that import incorrectly</a>.</p>
 
 <h2 id="division">Division: PPQ or SMPTE</h2>
-<p>If bit 15 of the division word is 0, the remaining 15 bits are <strong>ticks per quarter note</strong> (PPQ, also called TPQN). Common values are 96, 192, 480 and 960. Real time then depends on the tempo map: <code>seconds = ticks × microsecondsPerQuarter / PPQ / 1,000,000</code>, summed segment by segment across tempo changes. The <a href="/music-data-structures/#tempo-map">tempo map function</a> does exactly that.</p>
+<p>If bit 15 of the division word is 0, the remaining 15 bits are <strong>ticks per quarter note</strong> (PPQ, also called TPQN). Common values are 96, 192, 480 and 960. Real time then depends on the tempo map: <code>seconds = ticks × microsecondsPerQuarter / PPQ / 1,000,000</code>, summed segment by segment across tempo changes. The <a href="/music-data-structures/#tempo-map">tempo map function</a> does exactly that, and the <a href="/tools/midi-tick-calculator/">MIDI tick calculator</a> converts single values.</p>
 <p>If bit 15 is 1, the division is <strong>SMPTE</strong> time. The high byte is a negative frame rate in two’s complement (−24, −25, −29 for 29.97 drop-frame, or −30). The low byte is ticks per frame. <code>E7 28</code> means −25 fps × 40 ticks = 1000 ticks per second, which is millisecond resolution regardless of tempo. SMPTE files are rare, and many programs do not support them.</p>
 
 <h2 id="vlq">Delta times and variable-length quantities</h2>

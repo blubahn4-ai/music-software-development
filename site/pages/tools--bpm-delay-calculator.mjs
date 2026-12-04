@@ -33,7 +33,7 @@ export default {
   description: 'Convert BPM to milliseconds for delay and reverb: straight, dotted and triplet note lengths with Hz, samples at 44.1/48/96 kHz, bar length and ms to BPM.',
   updated: '2026-12-02',
   card: { rank: 11, name: 'BPM delay calculator', summary: 'Delay times in ms, Hz and samples for any tempo, with dotted and triplet values.' },
-  related: ['/tools/metronome/', '/web-audio-timing/', '/tools/step-sequencer/'],
+  related: ['/tools/metronome/', '/web-audio-timing/', '/tools/step-sequencer/', '/tools/midi-tick-calculator/'],
   scripts: ['/assets/tools/bpm-delay-calculator.mjs'],
   styles: ['/assets/tools/bpm-delay-calculator.css'],
   content: `<h1>BPM to milliseconds calculator</h1>
