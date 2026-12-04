@@ -11,6 +11,8 @@ This pass did not measure channel traffic, clicks or ranking changes.
 | [go-midi README](https://github.com/matthewfritz/go-midi/blob/master/README.md) | The README still links to the old HTTP www MIDI tutorial. Apex legacy path reached the intended tutorial in Chrome. | The redirect serves readers now. Ask the maintainer whether they want the direct HTTPS URL during their next documentation pass. |
 | [Arpege Music SDK](https://www.arpegemusic.com/music-sdk.htm) | Search still surfaced the old HTTP www SDK URL on Arpege's indexed source. The public fetch could not independently load that source in this pass. Live apex legacy path reached the SDK guide. | Reopen the referring page before contacting the vendor. Mention the original Music Notation Library pointer is retained. |
 | [UCL computer-music reading list](https://ucl.rl.talis.com/lists/54F48B4B-7ECD-DC3E-2820-54098ABAFB44/bibliography.html?style=oscola) | Repository baseline records the historic structures link. The source could not be independently reopened in this pass. The live legacy structures path reached the corresponding guide. | Confirm the reading-list entry with the module librarian before suggesting an update. |
+| [JonDent MIDI CC guide](https://djjondent.blogspot.com/2023/06/midi-cc-guide.html) | Verified the exact linked legacy MIDI tutorial URL in the article's Links section. | Offer a direct HTTPS replacement and the CC 64 chart bookmark if the publisher welcomes suggestions. |
+| [Bradley Ross MIDI resources](https://bradleyross.github.io/midi-music/resources.html) | Verified two source anchors on one page, for the historical tutorial and the homepage. The two destinations are served by the existing mappings. | Offer clean HTTPS targets for the next resource-list refresh. |
 | [Computer Music Resource MIDI programming](https://computermusicresource.com/) | Prior audit recorded a possible referring page. Searches in this pass did not produce an inspectable link to the exact domain. | Hold until a source and destination are visible. |
 
 In Chrome, the live analyzer loaded its built-in sample and reported **3 tracks,
@@ -33,6 +35,8 @@ another historical URL that warrants a redirect.
 | [The Audio Magazine browser tools](https://www.theaudiomagazine.com/software-platform/web-browser/) | Direct audience fit. Its contact page presented a verification interstitial during research. No submission sent. | Use the editorial contact when accessible, with approval for the email. |
 | [Tiny Tool Town](https://www.tinytooltown.com/submit/) and [Tool Commons](https://toolcommons.org/) | Both require open-source tools. Public source is visible, but no project-level license was found in the main README or root LICENSE lookup. The example pack has its own license. No submission sent. | Revisit if Claude adds a confirmed eligible license for the tool. |
 | [SoMuch](https://www.somuch.com/submit-links/) | Free entry requires a functioning email and link verification. No submission sent. | Low priority. |
+
+[Hype Star](https://hypestar.org/submit) requires a verification badge on the project site for free listings. That would require a site change. No submission sent.
 
 Published listings **0**. External posts and emails **0**. Paid spend **$0**.
 Check each directory for an existing listing before sending a single submission.
@@ -93,6 +97,12 @@ for a MusicXML exchange example. Keep the reply technical and context-specific.
 > `<tie>` and notation `<tied>` entries. The start belongs to the note
 > before the barline and the stop belongs to the matching pitch after it.
 > Our small paired MIDI/MusicXML example makes this easy to reproduce.
+
+### MIDI Association forum
+
+[The MIDI Software timing discussion](https://midi.org/community/midi-software/calculate-absolute-time-from-ppq-and-ticks) confirms this is a recurring teaching topic. The existing discussion is old. Use a current question or a permitted resource-sharing thread.
+
+> At 480 ticks per quarter note and 96 BPM, 480 ticks is 625 ms. Use that ratio only within a constant-tempo span. Across a tempo change, add the elapsed time in each span. The paired example in this repository makes the ticks and seconds easy to compare.
 
 ### Hacker News
 
@@ -164,6 +174,18 @@ refreshing the README, this is the direct address. Readers can also use the
 linked analyzer to see event offsets on a sample file.
 
 https://music-software-development.com/midi-tutorial/
+
+### JonDent, MIDI CC guide
+
+**Subject** Updated MIDI tutorial link for your CC guide
+
+Hello, your MIDI CC guide links to our old MIDI programmer tutorial in the
+Links section. The original address still redirects. If you refresh that
+page, the direct link is below. Your section on the Roland MKS-80 mentions
+CC 64. The searchable chart also lets readers open that controller directly.
+
+https://music-software-development.com/midi-tutorial/
+https://music-software-development.com/tools/midi-cc-chart/#cc-64
 
 ### The Audio Magazine directory editor
 
