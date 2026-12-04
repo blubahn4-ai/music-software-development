@@ -2,20 +2,20 @@ export default {
   path: '/tools/midi-file-analyzer/',
   kind: 'tool',
   order: 52,
-  title: 'MIDI file analyzer: tracks, tempo and events',
+  title: 'Online MIDI parser and MIDI file analyzer',
   description:
-    'Open a .mid file in your browser to see its format, tracks, channels, tempo map and every event with byte offsets. Export events to CSV. Nothing is uploaded.',
-  updated: '2026-12-02',
+    'Parse a .mid file online: format, chunks, tracks, channels, tempo map and every event with byte offsets. Export JSON or CSV. Runs in your browser; nothing is uploaded.',
+  updated: '2026-12-04',
   card: {
     rank: 3,
     name: 'MIDI file analyzer',
     summary: 'Inspect the tracks, channels, tempo changes and raw events of any Standard MIDI File, locally in your browser.',
   },
-  related: ['/midi-files/', '/midi-messages/', '/music-data-structures/', '/tools/midi-note/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
+  related: ['/midi-files/', '/midi-messages/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
   scripts: ['/assets/tools/midi-file-analyzer.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
-  content: `<h1>MIDI file analyzer</h1>
-<p>Open a Standard MIDI File to see how it is built: its format, timing resolution, tempo map, tracks and channels, and a searchable list of every event with its byte position. The file is read and decoded by this page on your device. It is never uploaded.</p>
+  content: `<h1>MIDI file analyzer and parser</h1>
+<p>Open a Standard MIDI File to see how it is built: its format, chunk layout, timing resolution, tempo map, tracks and channels, and a searchable list of every event with its byte position. Download the whole parse as JSON or the events as CSV. The file is read and decoded by this page on your device. It is never uploaded.</p>
 <section class="tool mfa" id="mfa" aria-label="MIDI file analyzer">
 <div class="dropzone" id="mfa-drop">
 <label for="mfa-file">Choose a MIDI file (.mid, .midi or .rmi)</label>
@@ -29,6 +29,11 @@ export default {
 <div id="mfa-results" hidden>
 <h2>Summary</h2>
 <dl id="mfa-summary" class="mfa-summary"></dl>
+<h2>File structure</h2>
+<p>Header bytes: <code id="mfa-header-hex"></code></p>
+<div class="scroll-x" role="region" aria-label="Chunks table" tabindex="0">
+<table id="mfa-chunks"><thead><tr><th scope="col">Chunk</th><th scope="col">Byte offset</th><th scope="col">Size</th><th scope="col">Contents</th></tr></thead><tbody></tbody></table>
+</div>
 <h2>Tracks</h2>
 <div class="scroll-x" role="region" aria-label="Tracks table" tabindex="0">
 <table id="mfa-tracks"><thead><tr><th scope="col">Track</th><th scope="col">Name</th><th scope="col">Events</th><th scope="col">Notes</th><th scope="col">Channels</th><th scope="col">Programs (as stored, 0–127)</th><th scope="col">Bytes</th></tr></thead><tbody></tbody></table>
@@ -61,6 +66,7 @@ export default {
 <option value="12">13</option><option value="13">14</option><option value="14">15</option><option value="15">16</option>
 </select></div>
 <div><button type="button" id="mfa-csv">Download filtered events as CSV</button></div>
+<div><button type="button" id="mfa-json">Download the full parse as JSON</button></div>
 </div>
 <p id="mfa-count" aria-live="polite"></p>
 <div class="scroll-x" id="mfa-events-wrap" role="region" aria-label="Event list" tabindex="0">
@@ -71,13 +77,24 @@ export default {
 </section>
 <p>No MIDI file at hand? Try the downloads on the <a href="/midi-test-files/">MIDI test files</a> page, or listen to a file in the <a href="/tools/midi-player/">MIDI player with piano roll</a>.</p>
 
-<h2>Format 0, 1 and 2</h2>
-<p>The header chunk states one of three layouts. A <strong>format 0</strong> file has a single track and every channel lives in it, which is what simple hardware and ringtone players expect. <strong>Format 1</strong>, the usual export from a DAW, holds several tracks that start together; by convention the first track is a "conductor" track with the tempo and time signature changes. <strong>Format 2</strong> is rare: each track is a separate pattern with its own timing. The byte layout of the header and track chunks is covered step by step in the <a href="/midi-files/">MIDI file format guide</a>.</p>
+<h2 id="formats">Format 0, 1 and 2</h2>
+<p>The header chunk states one of three layouts. A <strong>format 0</strong> file has a single track and every channel lives in it, which is what simple hardware and ringtone players expect. <strong>Format 1</strong>, the usual export from a DAW, holds several tracks that start together; by convention the first track is a "conductor" track with the tempo and time signature changes. <strong>Format 2</strong> is rare: each track is a separate pattern with its own timing. The byte layout of the header and track chunks is covered step by step in the <a href="/midi-files/">MIDI file format guide</a>. To change a file’s format, use the <a href="/tools/midi-format-converter/">MIDI type 0 and type 1 converter</a>, which also explains when each one is needed.</p>
 
-<h2>Ticks, seconds and the tempo map</h2>
+<h2 id="tempo-map">Ticks, seconds and the tempo map</h2>
 <p>Events are not stamped with seconds. Each one stores a <em>delta</em>: the number of ticks since the previous event in the same track. The header says how many ticks make a quarter note, and Set Tempo events say how many microseconds a quarter note lasts from that point on. To place an event in time you add up the deltas to get an absolute tick, then walk through the tempo changes before it, converting each stretch at its own speed. That list of changes is the tempo map, and it is why the Time column above can grow unevenly while the Tick column grows steadily. Files that use SMPTE division skip all of this: their ticks are fixed fractions of a second. The <a href="/music-data-structures/">music data structures guide</a> shows how to store notes and tempo changes so this conversion stays cheap.</p>
 
-<h2>Why channel numbers look off by one</h2>
+<h2 id="channels">Why channel numbers look off by one</h2>
 <p>A channel message keeps its channel in the low four bits of the status byte, so the stored value runs from 0 to 15. People and instruments count channels from 1 to 16. Both describe the same channel: stored 9 is channel 10, the General MIDI drum channel. Program numbers have the same split: files store 0–127 while many instrument lists print 1–128, which is why this page shows the stored number next to the General MIDI name. The <a href="/midi-messages/">MIDI messages guide</a> breaks down every status byte. If a file opens here but behaves strangely in your software, the <a href="/midi-troubleshooting/">MIDI troubleshooting guide</a> lists common causes.</p>
-`,
+
+<h2 id="parser">How this MIDI parser works</h2>
+<p>A MIDI file is a series of chunks: an <code>MThd</code> header, then one <code>MTrk</code> chunk per track, each with a 4-byte length. The <strong>File structure</strong> table above lists them with their offsets, so you can find any chunk in a hex editor. Inside a track, the parser reads one event at a time:</p>
+<ol>
+<li>a <strong>delta time</strong> in variable-length quantity form (7 bits per byte, high bit set on every byte but the last), added to the running tick count;</li>
+<li>a <strong>status byte</strong>, or a data byte that reuses the previous status (<em>running status</em>);</li>
+<li>the event body: two or one data bytes for channel messages, a type and length for meta events (<code>FF</code>), or a length and data for System Exclusive (<code>F0</code>, <code>F7</code>).</li>
+</ol>
+<p>It is strict where the format is strict and tolerant where real files are messy. A header whose track count disagrees with the chunks found, a track that ends without an End of Track event, bytes after End of Track and unknown chunk types produce warnings and the file still opens. A data byte above 127, an event cut off by the end of its track or a status byte that cannot start a message stop the parse with the exact byte offset, shown in decimal and hex. RIFF-wrapped <code>.rmi</code> files are unwrapped first.</p>
+<h2 id="json">The JSON output</h2>
+<p>The JSON download is the parser’s own result: <code>format</code>, <code>trackCount</code>, <code>division</code> (either <code>ticksPerQuarter</code> or SMPTE frames and ticks per frame) and a <code>tracks</code> array. Each event has its absolute <code>tick</code>, <code>delta</code>, byte <code>offset</code>, <code>kind</code> (<code>channel</code>, <code>meta</code> or <code>sysex</code>) and decoded fields such as <code>note</code>, <code>velocity</code>, <code>controller</code>, <code>bend</code>, <code>bpm</code>, <code>text</code> or <code>key</code>. Channels are stored 0–15, exactly as in the file. Use it to compare against your own parser, or as test fixtures.</p>
+<p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>`,
 };

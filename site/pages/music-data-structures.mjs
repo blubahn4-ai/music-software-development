@@ -18,7 +18,7 @@ export default {
   description: 'Model notes, tracks and tempo in integer ticks: a tested tempo map with multiple tempo changes, note pairing, quantization and piano-roll lookups.',
   updated: '2026-12-02',
   card: { rank: 7, name: 'Music data structures', summary: 'Ticks, tempo maps, note pairing, event ordering and quantization for sequencers and piano rolls.' },
-  related: ['/midi-files/', '/web-audio-timing/', '/musicxml-basics/', '/tools/step-sequencer/', '/midi-messages/', '/tools/midi-chord-generator/'],
+  related: ['/midi-files/', '/web-audio-timing/', '/musicxml-basics/', '/tools/step-sequencer/', '/midi-messages/', '/tools/midi-chord-generator/', '/tools/midi-to-musicxml/'],
   content: `<h1>Music data structures for sequencers</h1>
 <p>Keep musical positions as integer <strong>ticks</strong>. At 480 ticks per quarter note (PPQ), an eighth note is 240 ticks and a sixteenth note is 120. With that model you can change the tempo without rewriting any note positions. Integers also make equality exact, so “these two notes start together” never fails because of floating-point error. MIDI files use the same model, so import and export become simple translations.</p>
 <p>Choose a PPQ that the subdivisions you need divide evenly. 480 = 2⁵ × 3 × 5 handles sixteenths, triplets and quintuplets. 960 adds one more level of binary subdivision.</p>

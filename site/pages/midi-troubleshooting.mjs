@@ -27,7 +27,7 @@ export default {
   description: 'Diagnose MIDI problems step by step: no sound, stuck notes, wrong octaves, latency and jitter, doubled notes, missing devices, Web MIDI errors and bad file imports.',
   updated: '2026-12-02',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
-  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/'],
+  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/'],
   content: `<h1>MIDI troubleshooting</h1>
 <p>MIDI faults are easiest to find when you look at the bytes rather than at the sound. Each section below goes from the symptom to the likely causes, how to check each one, and the fix. The checks use free tools on this site:</p>
 <ul>

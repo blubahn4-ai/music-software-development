@@ -6,7 +6,10 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 
 | URL | What it does |
 | --- | --- |
-| `/tools/midi-file-analyzer/` | Track, tempo, channel, note and event inspection with byte offsets, filters and CSV export |
+| `/tools/midi-file-analyzer/` | Online MIDI parser: chunk layout, tracks, tempo, channels and every event with byte offsets; CSV and JSON export |
+| `/tools/midi-to-musicxml/` | MIDI → MusicXML 4.0 with quantizing, voices, ties, key, time signatures, tempo and drum parts |
+| `/tools/musicxml-to-midi/` | MusicXML / compressed .mxl → MIDI with repeats and endings, ties, voices, transposition, tempo and dynamics |
+| `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
 | `/tools/midi-player/` | MIDI file player with a canvas piano roll, mute/solo, seek and a built-in synth |
 | `/tools/midi-transposer/` | Transposes a .mid file by semitones, skips drums, updates key signatures, downloads the result |
 | `/tools/midi-chord-generator/` | Diatonic chords and progressions with correct spelling, playback and .mid export |
@@ -51,4 +54,4 @@ Releases go through GitHub Actions to the existing Cloudflare Pages project. See
 
 The site uses the MIT-licensed Simple.css template by Kev Quirk, vendored with its license under `src/vendor/`.
 
-See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md), and [phase 2 SEO notes](docs/SEO-PHASE2-2026-12-04.md).
+See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md), [phase 2 SEO notes](docs/SEO-PHASE2-2026-12-04.md), [SEO research and growth plan](docs/SEO-RESEARCH-2026-12-04.md) and [monetization options](docs/MONETIZATION-2026-12-04.md). Sample MusicXML scores are generated from `site/musicxml-samples.mjs`.

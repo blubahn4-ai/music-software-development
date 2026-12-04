@@ -387,6 +387,49 @@ export function analyze(smf) {
   };
 }
 
+/**
+ * The file's chunk layout: the MThd header with its decoded fields, every MTrk track chunk and any unknown chunk,
+ * with byte offsets. `headerHex` is the 14 header bytes as hex.
+ */
+export function chunkLayout(bytes, smf) {
+  let start = 0;
+  for (let i = 0; i + 4 <= bytes.length; i++) if (bytes[i] === 0x4d && bytes[i + 1] === 0x54 && bytes[i + 2] === 0x68 && bytes[i + 3] === 0x64) { start = i; break; }
+  const headerLength = ((bytes[start + 4] << 24) | (bytes[start + 5] << 16) | (bytes[start + 6] << 8) | bytes[start + 7]) >>> 0;
+  const rows = [{
+    id: 'MThd', offset: start, length: headerLength,
+    contents: `format ${smf.format}, ${smf.trackCount} track(s) declared, ${describeDivision(smf.division)}`,
+  }];
+  const chunks = [
+    ...smf.tracks.map((t, i) => {
+      const name = t.events.find((e) => e.kind === 'meta' && e.metaType === 0x03)?.text;
+      return { id: 'MTrk', offset: t.offset, length: t.length, contents: `track ${i + 1}${name ? ` “${name}”` : ''}: ${t.events.length.toLocaleString('en-US')} events` };
+    }),
+    ...smf.unknownChunks.map((c) => ({ id: c.id, offset: c.offset, length: c.length, contents: 'unknown chunk (skipped)' })),
+  ].sort((a, b) => a.offset - b.offset);
+  const headerHex = Array.from(bytes.slice(start, start + 8 + Math.min(headerLength, 6)), (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+  return { rows: [...rows, ...chunks], headerHex, riff: start > 0 };
+}
+
+/** The parse as JSON: header fields and every event with its tick, delta, byte offset and decoded fields. */
+export function toJson(smf, { fileName } = {}) {
+  const clean = (e) => {
+    const out = {};
+    for (const [k, v] of Object.entries(e)) {
+      if (k === 'status' && e.kind === 'channel') continue;
+      out[k] = v instanceof Uint8Array ? Array.from(v) : v;
+    }
+    return out;
+  };
+  return JSON.stringify({
+    file: fileName,
+    format: smf.format,
+    trackCount: smf.trackCount,
+    division: smf.division,
+    warnings: smf.warnings,
+    tracks: smf.tracks.map((t, i) => ({ index: i + 1, offset: t.offset, length: t.length, warnings: t.warnings, events: t.events.map(clean) })),
+  }, null, 1);
+}
+
 /** Reads a File/Blob into bytes, rejecting files that are far too large to be MIDI. */
 export async function readMidiFile(file) {
   if (file.size > MAX_FILE_BYTES) throw new Error(`This file is ${formatBytes(file.size)}; MIDI files are rarely over a few megabytes, so it was not opened.`);
@@ -515,6 +558,12 @@ function initAnalyzer(root) {
       item('Unknown chunks', a.unknownChunks.map((c) => `"${c.id}" at byte ${c.offset} (${hex(c.offset)}), ${c.length} bytes (skipped)`));
   }
 
+  function renderChunks(bytes, smf) {
+    const layout = chunkLayout(bytes, smf);
+    fillTable($('mfa-chunks').tBodies[0], layout.rows.map((r) => [r.id, `${r.offset} (${hex(r.offset)})`, `${formatBytes(8 + r.length)} (8 + ${r.length.toLocaleString('en-US')})`, r.contents]));
+    $('mfa-header-hex').textContent = layout.headerHex + (layout.riff ? '   (inside a RIFF .rmi wrapper)' : '');
+  }
+
   function renderTracks(a) {
     fillTable(
       $('mfa-tracks').tBodies[0],
@@ -588,6 +637,7 @@ function initAnalyzer(root) {
       const analysis = analyze(smf);
       current = { smf, analysis, fileName };
       renderSummary(fileName, bytes.length, analysis);
+      renderChunks(bytes, smf);
       renderTracks(analysis);
       results.hidden = false;
       applyFilters();
@@ -617,6 +667,18 @@ function initAnalyzer(root) {
   more.addEventListener('click', () => {
     appendRows();
     if (more.hidden) $('mfa-events-wrap').focus();
+  });
+  $('mfa-json').addEventListener('click', () => {
+    if (!current) return;
+    const url = URL.createObjectURL(new Blob([toJson(current.smf, { fileName: current.fileName })], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = current.fileName.replace(/\.(mid|midi|rmi|kar)$/i, '') + '.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    status.textContent = 'JSON of the whole parse created on your device.';
   });
   $('mfa-csv').addEventListener('click', () => {
     if (!current) return;

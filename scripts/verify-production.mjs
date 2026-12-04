@@ -53,7 +53,8 @@ async function check() {
   ok('unknown path returns 404', missingPage.status === 404, `HTTP ${missingPage.status}`);
 
   try {
-    const { default: downloads } = await import(new URL('../site/downloads.mjs', import.meta.url).href);
+    const downloads = [];
+    for (const source of ['../site/downloads.mjs', '../site/musicxml-samples.mjs']) downloads.push(...(await import(new URL(source, import.meta.url).href)).default);
     for (const d of downloads) {
       const res = await get(`${base}/downloads/${d.file}`);
       const bytes = res.ok ? new Uint8Array(await res.arrayBuffer()) : new Uint8Array();

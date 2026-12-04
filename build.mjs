@@ -1,6 +1,9 @@
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+/** Modules whose default export lists generated downloads: [{ file, bytes }]. */
+export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs'];
+
 export const origin = 'https://music-software-development.com';
 export const SITE_NAME = 'Music Software Development';
 
@@ -180,11 +183,13 @@ export async function build({ outDir = 'dist', indexable = process.env.SITE_INDE
   }
   // Generated downloads (for example MIDI test files) are produced from code so their bytes are reviewable and tested.
   const downloads = [];
-  if (await exists(new URL('./site/downloads.mjs', import.meta.url))) {
-    const list = (await import(new URL('./site/downloads.mjs', import.meta.url).href)).default;
+  for (const source of DOWNLOAD_SOURCES) {
+    if (!(await exists(new URL(source, import.meta.url)))) continue;
+    const list = (await import(new URL(source, import.meta.url).href)).default;
     await mkdir(outDir + '/downloads', { recursive: true });
     for (const item of list) {
-      if (!/^[a-z0-9-]+\.(mid|zip|txt)$/.test(item.file)) throw new Error(`Bad download file name ${item.file}`);
+      if (!/^[a-z0-9-]+\.(mid|zip|txt|musicxml|mxl)$/.test(item.file)) throw new Error(`Bad download file name ${item.file}`);
+      if (downloads.includes(item.file)) throw new Error(`Duplicate download ${item.file}`);
       await writeFile(outDir + '/downloads/' + item.file, item.bytes);
       downloads.push(item.file);
     }
