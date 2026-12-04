@@ -35,7 +35,7 @@ export default {
   description: 'Use MIDI devices from JavaScript: permissions, requestMIDIAccess, inputs and outputs, timestamped send, hot-plugging, errors, browser support, plus a live monitor.',
   updated: '2026-12-02',
   card: { rank: 3, name: 'Web MIDI API guide', summary: 'Connect MIDI keyboards and synths to a web page, with permissions, timestamps, hot-plugging and a live monitor.' },
-  related: ['/midi-messages/', '/midi-tutorial/', '/midi-troubleshooting/', '/web-audio-timing/', '/music-sdk/', '/tools/midi-cc-chart/'],
+  related: ['/midi-messages/', '/midi-tutorial/', '/midi-troubleshooting/', '/web-audio-timing/', '/music-sdk/', '/tools/midi-cc-chart/', '/tools/midi-message-decoder/', '/web-audio-synthesizer/', '/tools/sysex-checksum-calculator/'],
   scripts: ['/assets/examples/web-midi-monitor.mjs'],
   content: `<h1>Web MIDI API guide</h1>
 <p>The Web MIDI API lets a web page talk to MIDI devices: keyboards, drum pads, synthesizers, interfaces and virtual ports. It gives you lists of inputs and outputs, delivers incoming messages as byte arrays, and sends bytes with optional timestamps. It does not make sound (use <a href="/web-audio-timing/">Web Audio</a> for that), read files, or speak MIDI 2.0. It is MIDI 1.0 bytes in and out.</p>
@@ -112,6 +112,7 @@ ${snippet('web-midi-monitor.mjs', 'send')}
 <li>The specification defines <code>output.clear()</code> to drop queued messages, but browser support has been inconsistent. A “panic” like the one above is the reliable way to silence a device. Remember that Note Offs you have already queued will still be sent.</li>
 </ul>
 ${code(SYSEX)}
+<p>Roland instruments only accept data-set SysEx with a correct checksum; the <a href="/tools/sysex-checksum-calculator/">SysEx checksum calculator</a> builds and checks those messages. To turn MIDI input into sound in the same page, see <a href="/web-audio-synthesizer/">building a Web Audio synthesizer</a>.</p>
 
 <h2 id="hot-plug">Hot-plugging: the statechange event</h2>
 <p>When a device is connected or disconnected, <code>access.onstatechange</code> fires with <code>event.port</code>. It also fires when a port’s <code>connection</code> changes, for example when you open it. The <code>watchInputs</code> helper above attaches a handler to any input that appears later, and lets the UI refresh its lists. When a device returns, look up the user’s saved port id again rather than holding on to the old object. A disconnected output’s <code>send()</code> may throw an <code>InvalidStateError</code>, so wrap user-triggered sends in <code>try</code>/<code>catch</code>.</p>

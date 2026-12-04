@@ -13,13 +13,18 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/midi-cc-chart/` | Searchable chart of all 128 CCs, RPNs, message bytes and copy-as-hex, with `#cc-N` deep links |
 | `/tools/bpm-delay-calculator/` | BPM to milliseconds, Hz and samples for straight, dotted and triplet notes; bar length; ms to BPM |
 | `/tools/metronome/` | Look-ahead Web Audio metronome with accents, subdivisions and tap tempo |
-| `/tools/midi-note/` | MIDI note number, name and frequency calculator |
+| `/tools/midi-note/` | MIDI note number, name and frequency calculator with a full 0–127 chart |
+| `/tools/pitch-bend-calculator/` | Semitones ↔ 14-bit pitch bend values, LSB/MSB bytes and RPN 0 bend-range messages |
+| `/tools/sysex-checksum-calculator/` | Roland SysEx checksum, DT1 message builder and full-message checker |
+| `/tools/midi-tick-calculator/` | Ticks ↔ milliseconds for any PPQ and tempo, bar:beat:tick, Set Tempo and SMF division decoding |
+| `/tools/midi-message-decoder/` | Raw MIDI hex → messages, with running status, real-time bytes, SysEx and RPN/NRPN tracking |
+| `/tools/chord-identifier/` | Names chords from notes, MIDI numbers or a clickable keyboard, with inversions and spelling |
 | `/tools/step-sequencer/` | 16-step sequencer that exports a format 0 Standard MIDI File |
 | `/midi-test-files/` | 15 small, generated MIDI test files (edge cases such as running status, SMPTE division, long deltas) |
 
 ## Guides
 
-`/midi-tutorial/`, `/midi-messages/`, `/web-midi-api/`, `/midi-files/`, `/midi-troubleshooting/`, `/web-audio-timing/`, `/music-data-structures/`, `/musicxml-basics/`, `/music-sdk/`. The hubs are `/guides/` and `/tools/`.
+`/midi-tutorial/`, `/midi-messages/`, `/web-midi-api/`, `/midi-files/`, `/midi-troubleshooting/`, `/web-audio-timing/`, `/web-audio-synthesizer/`, `/music-data-structures/`, `/musicxml-basics/`, `/music-sdk/`. The hubs are `/guides/` and `/tools/`.
 
 Code shown in the guides comes from `src/examples/` (copied in at build time from `// #region` blocks) and is covered by `test/guides.test.mjs`.
 
@@ -46,4 +51,4 @@ Releases go through GitHub Actions to the existing Cloudflare Pages project. See
 
 The site uses the MIT-licensed Simple.css template by Kev Quirk, vendored with its license under `src/vendor/`.
 
-See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), and [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md).
+See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md), and [phase 2 SEO notes](docs/SEO-PHASE2-2026-12-04.md).

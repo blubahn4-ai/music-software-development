@@ -30,7 +30,7 @@ export default {
   description: 'Play sound on time in the browser: the look-ahead scheduler pattern with tested code, click-free envelopes, baseLatency/outputLatency and AudioWorklet.',
   updated: '2026-12-02',
   card: { rank: 6, name: 'Web Audio timing', summary: 'Schedule notes on the audio clock with a look-ahead scheduler instead of trusting timers.', anchor: 'L002' },
-  related: ['/music-data-structures/', '/web-midi-api/', '/tools/step-sequencer/', '/midi-troubleshooting/', '/music-sdk/', '/tools/metronome/'],
+  related: ['/music-data-structures/', '/web-midi-api/', '/tools/step-sequencer/', '/midi-troubleshooting/', '/music-sdk/', '/tools/metronome/', '/web-audio-synthesizer/', '/tools/midi-tick-calculator/'],
   content: `<h1>Web Audio scheduling and timing</h1>
 <p>A browser music app has two clocks. <code>AudioContext.currentTime</code> counts seconds of audio rendered by the sound hardware. It is steady and sample-accurate when you schedule against it. <code>setTimeout</code>, <code>setInterval</code> and <code>requestAnimationFrame</code> run on the main thread, alongside layout, garbage collection and your own code, so their callbacks arrive late by varying amounts. Browsers also throttle timers heavily in background tabs.</p>
 <p>The rule that follows from this: <strong>decide <em>when</em> a sound plays with the audio clock, and use timers only to wake up and plan ahead.</strong></p>
@@ -66,7 +66,7 @@ ${snippet('lookahead-scheduler.mjs', 'click')}
 
 <h2 id="metronome">Putting it together: a metronome</h2>
 ${snippet('lookahead-scheduler.mjs', 'metronome')}
-<p>Hear a finished version in the <a href="/tools/metronome/">online metronome</a>, which uses this pattern. The <a href="/tools/step-sequencer/">step sequencer</a> uses an oscillator with a gain envelope for every note. Try it at two tempos to hear the difference.</p>
+<p>Hear a finished version in the <a href="/tools/metronome/">online metronome</a>, which uses this pattern. The <a href="/tools/step-sequencer/">step sequencer</a> uses an oscillator with a gain envelope for every note. Try it at two tempos to hear the difference. For notes played live from a keyboard rather than a schedule, see <a href="/web-audio-synthesizer/">the Web Audio synthesizer tutorial</a>.</p>
 
 <h2 id="stop">Implementing Stop</h2>
 <p>Once notes are queued, they play unless you stop them. Route every voice for a playback run through one gain node. On Stop, ramp that gain to zero over a few milliseconds and disconnect it, so notes that are already scheduled cannot reach the output. Keep notes short-lived, and drop references once each one has ended (<code>onended</code>) so the run can be garbage-collected. Stop the scheduler’s timer first so it does not queue more.</p>

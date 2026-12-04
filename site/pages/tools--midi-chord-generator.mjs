@@ -6,7 +6,7 @@ export default {
   description: 'Build chords or a progression from Roman numerals in any key, see correctly spelled notes and MIDI numbers, hear it and export a .mid file.',
   updated: '2026-12-02',
   card: { rank: 6, name: 'MIDI chord generator', summary: 'Pick a key and Roman numerals, hear the chords and export them as a MIDI file.' },
-  related: ['/midi-files/', '/music-data-structures/', '/tools/midi-note/', '/tools/step-sequencer/', '/tools/midi-player/', '/tools/midi-transposer/'],
+  related: ['/midi-files/', '/music-data-structures/', '/tools/midi-note/', '/tools/step-sequencer/', '/tools/midi-player/', '/tools/midi-transposer/', '/tools/chord-identifier/'],
   scripts: ['/assets/tools/midi-chord-generator.mjs'],
   styles: ['/assets/tools/midi-chord-generator.css'],
   content: `<h1>MIDI chord generator</h1>

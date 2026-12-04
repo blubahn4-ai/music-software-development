@@ -38,7 +38,7 @@ export default {
   description: 'Searchable list of all 128 MIDI Control Change numbers with hex values, types and notes, plus RPN byte sequences and a copy-ready message builder.',
   updated: '2026-12-02',
   card: { rank: 10, name: 'MIDI CC chart', summary: 'Look up any of the 128 Control Change numbers, filter by group and copy the message bytes.' },
-  related: ['/midi-messages/', '/tools/midi-note/', '/midi-tutorial/', '/web-midi-api/'],
+  related: ['/midi-messages/', '/tools/midi-note/', '/midi-tutorial/', '/web-midi-api/', '/tools/pitch-bend-calculator/', '/tools/midi-message-decoder/'],
   scripts: ['/assets/tools/midi-cc-chart.mjs'],
   styles: ['/assets/tools/midi-cc-chart.css'],
   content: `<h1>MIDI CC chart</h1>
