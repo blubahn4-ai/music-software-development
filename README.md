@@ -9,6 +9,7 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/midi-file-analyzer/` | Online MIDI parser: chunk layout, tracks, tempo, channels and every event with byte offsets; CSV and JSON export |
 | `/tools/midi-to-musicxml/` | MIDI → MusicXML 4.0 with quantizing, voices, ties, key, time signatures, tempo and drum parts |
 | `/tools/musicxml-to-midi/` | MusicXML / compressed .mxl → MIDI with repeats and endings, ties, voices, transposition, tempo and dynamics |
+| `/tools/musicxml-measure-checker/` | Read-only MusicXML check: measures too long or short for their time signature, by part, measure and voice |
 | `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
 | `/tools/midi-player/` | MIDI file player with a canvas piano roll, mute/solo, seek and a built-in synth |
 | `/tools/midi-transposer/` | Transposes a .mid file by semitones, skips drums, updates key signatures, downloads the result |

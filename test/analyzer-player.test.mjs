@@ -232,3 +232,11 @@ test('analyzer chunk layout and JSON export', async () => {
   assert.equal(json.tracks[1].events.filter((e) => e.type === 'noteOn').length, 4);
   assert.ok(Array.isArray(json.tracks[0].events[0].data));
 });
+
+test('analyzer deep links accept only plain .mid test-file names', async () => {
+  const { exampleName } = await import('../src/tools/midi-file-analyzer.mjs');
+  assert.equal(exampleName('tempo-changes.mid'), 'tempo-changes.mid');
+  for (const bad of [null, '', '../tempo-changes.mid', '/downloads/tempo-changes.mid', 'https://x.test/a.mid', 'a.mid?x', 'Tempo.mid', 'a.musicxml', 'a%2F.mid']) assert.equal(exampleName(bad), null, String(bad));
+  const { default: downloads } = await import('../site/downloads.mjs');
+  assert.ok(downloads.some((d) => d.file === 'tempo-changes.mid'), 'the walkthrough sample exists');
+});

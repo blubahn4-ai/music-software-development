@@ -37,3 +37,19 @@
 .table-scroll table { margin: 0; }
 .table-scroll caption { text-align: start; padding: .5rem .6rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cv-table tr.mxc-error td:first-child { color: #ff9a9a; font-weight: 700; }
+.cv-table tr.mxc-warning td:first-child { color: #ffd28a; font-weight: 700; }
+.cv-table tr.mxc-info td:first-child { color: #9ee6a8; font-weight: 700; }
+.cv-table td { vertical-align: top; }
+#mxc-rows td:last-child { min-width: 16rem; }
+.cv [hidden] { display: none !important; }
+/* Measure checker: on narrow screens each finding becomes a labelled card instead of an 8-column row. */
+@media (max-width: 650px) {
+  #mxc-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #mxc-table table, #mxc-table tbody, #mxc-table tr { display: block; }
+  #mxc-table tr { border-bottom: 1px solid var(--line); padding: .4rem 0; }
+  #mxc-table td { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .5rem; border: 0; padding: .15rem .6rem; }
+  #mxc-table td::before { content: attr(data-label); font-weight: 700; color: var(--ink); }
+  #mxc-rows td:last-child { min-width: 0; }
+  #mxc-table caption { display: block; }
+}

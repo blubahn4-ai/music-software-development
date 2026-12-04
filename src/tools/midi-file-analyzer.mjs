@@ -430,6 +430,9 @@ export function toJson(smf, { fileName } = {}) {
   }, null, 1);
 }
 
+/** A deep-linked example name, or null. Only plain file names of this site's .mid test files are accepted. */
+export const exampleName = (value) => (typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,60}\.mid$/.test(value) ? value : null);
+
 /** Reads a File/Blob into bytes, rejecting files that are far too large to be MIDI. */
 export async function readMidiFile(file) {
   if (file.size > MAX_FILE_BYTES) throw new Error(`This file is ${formatBytes(file.size)}; MIDI files are rarely over a few megabytes, so it was not opened.`);
@@ -663,6 +666,34 @@ function initAnalyzer(root) {
     },
   });
   $('mfa-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid'));
+
+  // Deep links from guides: ?example=<one of this site's /downloads/ test files>&events=<event filter>.
+  const params = new URLSearchParams(location.search);
+  const events = params.get('events');
+  if (events && [...typeSelect.options].some((o) => o.value === events)) typeSelect.value = events;
+  const example = exampleName(params.get('example'));
+  if (example) {
+    status.textContent = `Loading the test file ${example}…`;
+    fetch(`/downloads/${example}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`The test file ${example} could not be loaded (HTTP ${res.status}).`);
+        return res.arrayBuffer();
+      })
+      .then(async (buffer) => {
+        await load(new Uint8Array(buffer), example);
+        if (!current) return;
+        // Tempo and other meta events can sit in any track, so a filtered deep link shows all tracks.
+        if (events) {
+          trackSelect.value = '-1';
+          applyFilters();
+        }
+        results.scrollIntoView({ block: 'start' });
+      })
+      .catch((error) => {
+        status.textContent = '';
+        alert.replaceChildren(el('p', error.message));
+      });
+  }
   for (const select of [trackSelect, typeSelect, channelSelect]) select.addEventListener('change', applyFilters);
   more.addEventListener('click', () => {
     appendRows();
