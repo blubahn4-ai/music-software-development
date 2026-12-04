@@ -28,6 +28,7 @@ another historical URL that warrants a redirect.
 
 | Target | Result | Next action |
 | --- | --- | --- |
+| [Linkrena](https://linkrena.com/submit) | Attempted one free MIDI File Analyzer submission with the public URL and no email. The form redirected to magic-link sign-in immediately after submit and produced no receipt or listing. | Treat as unsubmitted. Use a project inbox only if this channel is approved. |
 | [Ignlab Launch](https://launch.ignlab.net/submit.html) | Free form accepts one homepage and optional email. Browser displayed an anti-spam challenge. No submission sent. | Owner can complete the challenge without entering email. Use the copy below. |
 | [NoUploadTools](https://nouploadtools.com/submit) | Free editorial review, strong match for local file processing. Requires a reply email. No submission sent. | Use a verified project inbox if the owner supplies one for this purpose. |
 | [JustWebPro](https://justwebpro.com/submit-new-freeware/) | Free Audio & Video directory with mandatory email. No submission sent. | Use the project inbox after verification. |
@@ -38,7 +39,7 @@ another historical URL that warrants a redirect.
 
 [Hype Star](https://hypestar.org/submit) requires a verification badge on the project site for free listings. That would require a site change. No submission sent.
 
-Published listings **0**. External posts and emails **0**. Paid spend **$0**.
+Directory submissions attempted **1**, accepted **0**. Published listings **0**. External posts and emails **0**. Paid spend **$0**.
 Check each directory for an existing listing before sending a single submission.
 
 ### Ready-to-submit listing
