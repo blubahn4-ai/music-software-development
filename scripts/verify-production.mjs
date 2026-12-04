@@ -54,7 +54,7 @@ async function check() {
 
   try {
     const downloads = [];
-    for (const source of ['../site/downloads.mjs', '../site/musicxml-samples.mjs']) downloads.push(...(await import(new URL(source, import.meta.url).href)).default);
+    for (const source of ['../site/downloads.mjs', '../site/musicxml-samples.mjs', '../site/measure-check-samples.mjs']) downloads.push(...(await import(new URL(source, import.meta.url).href)).default);
     for (const d of downloads) {
       const res = await get(`${base}/downloads/${d.file}`);
       const bytes = res.ok ? new Uint8Array(await res.arrayBuffer()) : new Uint8Array();

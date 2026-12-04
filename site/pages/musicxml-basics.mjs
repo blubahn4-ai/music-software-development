@@ -186,7 +186,7 @@ export default {
   description: 'Learn MusicXML by example: score-partwise structure, divisions, chords, ties, voices, repeats, transposing and drum parts, with sample files and MIDI converters.',
   updated: '2026-12-04',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
-  related: ['/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
+  related: ['/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
   content: `<h1>MusicXML basics for programmers</h1>
 <p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
 
@@ -215,6 +215,8 @@ ${code(SKELETON)}
 ${code(TWO_BEATS)}
 <p>To convert from MIDI ticks, find the largest tick unit that divides the PPQ and every duration you will write. That is a greatest common divisor, and divisions is PPQ divided by it. At 480 PPQ with durations of 480, 240 and 160 ticks (a quarter, an eighth and a triplet eighth), the GCD is 80, so divisions is 6. The durations become 6, 3 and 2. With four divisions per quarter you would divide tick durations by 120 instead, but the triplet would then come out as 1⅓, which is not allowed.</p>
 ${snippet('musicxml.mjs', 'divisions')}
+<h3 id="check-durations">Check that every measure adds up</h3>
+<p>Each measure’s durations must add up to its time signature: in 4/4 with divisions 4, that is 16. A measure that holds more or less is the most common reason a MusicXML file imports with extra rests or with notes pushed into the next bar. The free <a href="/tools/musicxml-measure-checker/">MusicXML measure duration checker</a> reads a file in your browser and lists every measure that is too long or too short, by part, measure and voice, with the exact difference. Pickup measures marked <code>implicit="yes"</code> are allowed to be short.</p>
 
 <h2 id="pitch">Pitch, alter and accidentals</h2>
 <p>A pitch is a <code>&lt;step&gt;</code> (A–G), an optional <code>&lt;alter&gt;</code> in semitones (1 sharp, −1 flat, 2 double sharp; decimals such as 0.5 for microtones), and an <code>&lt;octave&gt;</code>, where octave 4 starts at middle C. MIDI 61 can be C♯4 or D♭4. Choose by key: sharps in sharp keys, flats in flat keys.</p>
@@ -250,7 +252,7 @@ ${snippet('musicxml.mjs', 'note-type')}
 <h2 id="voices">Two voices on one staff: backup and forward</h2>
 <p>A measure is read left to right with a time cursor. Each note without <code>&lt;chord/&gt;</code> moves the cursor forward by its duration. To write a second rhythm under the first, such as a bass line under a held note, move the cursor back with <code>&lt;backup&gt;</code> and give the notes a different <code>&lt;voice&gt;</code>. <code>&lt;forward&gt;</code> moves the cursor ahead without printing a rest. In 3/4 with divisions 1:</p>
 ${code(VOICES)}
-<p>After the second voice the cursor is back at 3, the end of the measure. Every voice in a measure should add up to the same length; when one does not, notation programs show the measure as too long or too short. Separate staves of a piano part work the same way, with <code>&lt;staff&gt;2&lt;/staff&gt;</code> on the notes of the lower staff.</p>
+<p>After the second voice the cursor is back at 3, the end of the measure. Every voice in a measure should add up to the same length; when one does not, notation programs show the measure as too long or too short. Separate staves of a piano part work the same way, with <code>&lt;staff&gt;2&lt;/staff&gt;</code> on the notes of the lower staff. The <a href="/tools/musicxml-measure-checker/">measure checker</a> reports a voice that stops early.</p>
 <h2 id="repeats">Repeats and first and second endings</h2>
 <p>Repeat signs and volta brackets are <code>&lt;barline&gt;</code> elements. A forward repeat goes on the left barline of the first repeated measure, a backward repeat on the right barline of the last. An <code>&lt;ending&gt;</code> starts on the left barline of a first- or second-time bar and stops on its right barline; <code>type="discontinue"</code> draws the last ending without a closing hook.</p>
 ${code(REPEATS)}

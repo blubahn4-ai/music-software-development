@@ -24,8 +24,8 @@ export default {
   kind: 'guide',
   order: 110,
   title: 'MIDI troubleshooting: stuck notes, no sound',
-  description: 'Diagnose MIDI problems step by step: no sound, stuck notes, wrong octaves, latency and jitter, doubled notes, missing devices, Web MIDI errors and bad file imports.',
-  updated: '2026-12-02',
+  description: 'Fix MIDI problems step by step: no sound, stuck notes, wrong octaves, latency, doubled notes, missing devices, Web MIDI errors and files importing at the wrong tempo.',
+  updated: '2026-12-04',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
   related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/'],
   content: `<h1>MIDI troubleshooting</h1>
@@ -47,6 +47,7 @@ export default {
 <tr><td><a href="#devices">Device not listed</a></td><td>Operating system’s MIDI device list, cable, drivers, another app holding the port</td></tr>
 <tr><td><a href="#web-midi">Web MIDI errors in the browser</a></td><td>Browser support, HTTPS, permission</td></tr>
 <tr><td><a href="#file-import">File imports wrong</a></td><td>Format 0 vs 1, tempo events, PPQ</td></tr>
+<tr><td><a href="#wrong-tempo">MIDI imports at the wrong tempo</a></td><td>Starting BPM and tempo changes in the analyzer, then the DAW’s tempo import</td></tr>
 <tr><td><a href="#controllers">Knobs or pedals do nothing</a></td><td>CC number and channel, the receiver’s mapping</td></tr>
 </tbody></table></figure>
 
@@ -164,8 +165,45 @@ ${issue('file-import', 'MIDI files that import incorrectly', {
 <li><strong>Garbled names or lyrics.</strong> Text events have no declared encoding.</li>
 </ul>`,
   check: '<p>Open the file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Inspect the header (format, track count, division), then the tempo events, channels and Program Changes, and compare them with what the importer did. Then play it in the <a href="/tools/midi-player/">MIDI player</a> to hear the file as written.</p>',
-  fix: '<p>Use your DAW’s “split by channel” option for format 0 files, or re-export as format 1. Enable “import tempo” (or the equivalent) in the DAW. Add Program Changes at tick 0 for each channel. If you are writing the exporter, check it against the <a href="/midi-files/#pitfalls">MIDI file pitfalls</a>, and test your reader with the <a href="/midi-test-files/">MIDI test files</a>.</p>',
+  fix: '<p>Use your DAW’s “split by channel” option for format 0 files, or re-export as format 1. Enable “import tempo” (or the equivalent) in the DAW; the <a href="#wrong-tempo">wrong tempo walkthrough</a> below shows how to check it. Add Program Changes at tick 0 for each channel. If you are writing the exporter, check it against the <a href="/midi-files/#pitfalls">MIDI file pitfalls</a>, and test your reader with the <a href="/midi-test-files/">MIDI test files</a>.</p>',
 })}
+
+<h2 id="wrong-tempo">MIDI imports at the wrong tempo</h2>
+<p><strong>Symptom:</strong> a MIDI file plays faster or slower in your DAW than it should, speeds up or slows down in the wrong places, or ends at a different time than the original.</p>
+<p>A MIDI file does not store notes in seconds. It stores them in ticks, and separate <em>Set Tempo</em> events say how long a beat lasts from that point on. Together those events are the file’s <strong>tempo map</strong>. A DAW that ignores the tempo map still puts every note on the right beat, but plays the beats at whatever tempo the project already has. So the fix starts with knowing what the file actually asks for. This walkthrough uses the <a href="/midi-test-files/#tempo-changes">tempo changes test file</a>, which has three tempos in three bars, and the free <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Your own file works the same way.</p>
+<p><a href="/tools/midi-file-analyzer/?example=tempo-changes.mid&amp;events=timing">Open the tempo test file in the analyzer</a> · <a href="/downloads/tempo-changes.mid" download>Download tempo-changes.mid</a></p>
+<h3 id="wrong-tempo-start">Step 1: find the starting BPM</h3>
+<p>In the analyzer, open the file (or use the link above), then read the <strong>Tempo</strong> line in the Summary. The first entry is the starting tempo. For the test file it reads:</p>
+<pre><code>120.00 BPM at bar 1, beat 1 (tick 0), 0:00.000</code></pre>
+<p>If the analyzer says <em>No tempo events: players assume 120.00 BPM</em>, the file has no tempo map at all, and every program will open it at 120 BPM or at the project tempo. That is normal for some exports: Ableton’s help notes that Live cannot export a tempo map, so MIDI clips exported from Live open at 120 BPM elsewhere. In that case the tempo has to come from the original project, not from the file.</p>
+<h3 id="wrong-tempo-changes">Step 2: list the later tempo changes</h3>
+<p>The same Tempo line lists every change. To see them as events, go to the Event inspector, set <strong>Track</strong> to <em>All tracks</em> and <strong>Event type</strong> to <em>Tempo, time and key signatures</em> (the link above does both for you). For the test file you should see:</p>
+<figure><table><caption id="tempo-map-cap">Tempo map of tempo-changes.mid (480 ticks per quarter note, 4/4)</caption>
+<thead><tr><th scope="col">Position</th><th scope="col">Tick</th><th scope="col">Time</th><th scope="col">Tempo</th><th scope="col">Bar length</th></tr></thead>
+<tbody>
+<tr><td>Bar 1, beat 1</td><td>0</td><td>0:00.000</td><td>120 BPM</td><td>2 s</td></tr>
+<tr><td>Bar 2, beat 1</td><td>1,920</td><td>0:02.000</td><td>60 BPM</td><td>4 s</td></tr>
+<tr><td>Bar 3, beat 1</td><td>3,840</td><td>0:06.000</td><td>240 BPM</td><td>1 s</td></tr>
+</tbody></table></figure>
+<p>Also note the <strong>Duration</strong> in the Summary: <code>0:07.000</code>. That is the number to compare against your DAW, because it only comes out right if every tempo change was applied. Check the <strong>Track</strong> column too: in a format 1 file the tempo events belong in track 1. Some importers ignore tempo events anywhere else.</p>
+<h3 id="wrong-tempo-ableton">Step 3: check whether Ableton Live imported the tempo map</h3>
+<ol>
+<li>Drag the .mid file into <strong>Arrangement View</strong>, not Session View. When the file contains tempo or time signature information, Live asks whether to import it. Accept. According to <a href="https://help.ableton.com/hc/en-us/articles/360003387979-Importing-a-tempo-map">Ableton’s article on importing a tempo map</a>, the tempo map is only taken from the part of the file that contains notes, so tempo changes after the last note are lost.</li>
+<li>Show the tempo automation on the Main track (choose <em>Song Tempo</em> in its automation chooser). For the test file it should step from 120 to 60 at bar 2 and to 240 at bar 3.</li>
+<li>Compare times. Bar 4, where the file ends, should line up with 0:07 on the time ruler, and the transport’s tempo should read 60 while the play position is in bar 2.</li>
+</ol>
+<p>If you declined the prompt or dropped the file in Session View, Live keeps the project tempo. The notes still sit on the same beats, but at a constant 120 BPM the three bars last 6 seconds instead of 7: bar 2 plays twice as fast as written and bar 3 half as fast. Other DAWs have the same choice under names such as “import tempo map” or “use file tempo”.</p>
+<h3 id="wrong-tempo-fix">What the result means</h3>
+<figure><table><caption id="tempo-fix-cap">Wrong tempo after import: cause and fix</caption>
+<thead><tr><th scope="col">What you see</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead>
+<tbody>
+<tr><td>Whole file evenly too fast or too slow</td><td>The tempo map was not imported, so the project tempo was used</td><td>Re-import in Arrangement View and accept the tempo, or set the project tempo to the starting BPM from step 1</td></tr>
+<tr><td>Starts right, later changes missing</td><td>Only the first tempo was used, or the changes come after the last note</td><td>Re-import with the tempo option; make sure notes (or one long note) cover the whole tempo map</td></tr>
+<tr><td>Analyzer shows no tempo events</td><td>The exporter wrote none; 120 BPM is the default</td><td>Take the tempo from the source project and set it by hand</td></tr>
+<tr><td>Tempo events are not in track 1</td><td>Non-standard format 1 file; some importers skip them</td><td>Convert the file to type 0 and back to type 1 with the <a href="/tools/midi-format-converter/">MIDI format converter</a>, which puts all tempo events in a conductor track</td></tr>
+<tr><td>Tempo events present but ignored everywhere</td><td>The header uses SMPTE division, where tempo does not affect timing</td><td>Check the Time division line in the analyzer; re-export with ticks per quarter note</td></tr>
+</tbody></table></figure>
+<p>To convert any position yourself, use the <a href="/tools/midi-tick-calculator/">MIDI tick calculator</a>: at 480 PPQ, 1,920 ticks is 2 seconds at 120 BPM but 4 seconds at 60 BPM. The <a href="/midi-files/#division">division section of the MIDI file guide</a> explains why.</p>
 
 ${issue('controllers', 'Knobs, faders or pedals do nothing', {
   symptom: 'notes play, but moving a control has no effect.',

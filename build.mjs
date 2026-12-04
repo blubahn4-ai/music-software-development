@@ -2,7 +2,7 @@ import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 /** Modules whose default export lists generated downloads: [{ file, bytes }]. */
-export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs'];
+export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs'];
 
 export const origin = 'https://music-software-development.com';
 export const SITE_NAME = 'Music Software Development';
