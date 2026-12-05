@@ -186,7 +186,7 @@ export default {
   description: 'Learn MusicXML by example: score-partwise structure, divisions, chords, ties, voices, repeats, transposing and drum parts, with sample files and MIDI converters.',
   updated: '2026-12-05',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
-  related: ['/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
+  related: ['/tools/musicxml-validator/', '/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
   content: `<h1>MusicXML basics for programmers</h1>
 <p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
 
@@ -244,7 +244,7 @@ ${code(TIE)}
 ${snippet('musicxml.mjs', 'split')}
 
 <h2 id="note-order">Element order inside a note</h2>
-<p>MusicXML’s schema fixes the order of a note’s children. Notation programs vary in how strictly they enforce it, so always write the canonical order:</p>
+<p>MusicXML’s schema fixes the order of a note’s children. Notation programs vary in how strictly they enforce it, so always write the canonical order. The <a href="/tools/musicxml-validator/">MusicXML validator</a> checks a file against the full 4.0 schema and says where a misplaced element belongs:</p>
 ${snippet('musicxml.mjs', 'note-xml')}
 <p>The printed type comes from the length in quarter notes, and dotted values are 1.5 and 1.75 times a plain value. Anything else (a quarter tied to a sixteenth, a triplet) needs ties or a tuplet:</p>
 ${snippet('musicxml.mjs', 'note-type')}
@@ -267,7 +267,7 @@ ${code(PERCUSSION)}
 <h2 id="mxl">Compressed MusicXML (.mxl)</h2>
 <p>A <code>.mxl</code> file is a ZIP archive. It contains the score and a file <code>META-INF/container.xml</code> that names it, and may also contain images or other files. To read one, open the ZIP, read the container, and parse the file in its first <code>&lt;rootfile&gt;</code>:</p>
 ${code(CONTAINER)}
-<p>Uncompressed files use the extension <code>.musicxml</code> (older files often use <code>.xml</code>) and the media type <code>application/vnd.recordare.musicxml+xml</code>.</p>
+<p>Uncompressed files use the extension <code>.musicxml</code> (older files often use <code>.xml</code>) and the media type <code>application/vnd.recordare.musicxml+xml</code>. If an <code>.mxl</code> file will not open, the <a href="/tools/musicxml-validator/">validator</a> checks its container and the score inside.</p>
 
 <h2 id="convert">Converting MIDI ticks to MusicXML</h2>
 <p>Putting the pieces together: this function converts one voice of tick-based notes into a complete document. Notes that start together become chords, gaps become rests, and anything crossing a barline is split and tied.</p>

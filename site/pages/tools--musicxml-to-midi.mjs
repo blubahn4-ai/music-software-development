@@ -8,7 +8,7 @@ export default {
   description: 'Convert MusicXML or compressed .mxl scores to a MIDI file in your browser. Follows repeats and endings, ties, voices, transposing instruments, tempo and dynamics.',
   updated: '2026-12-04',
   card: { rank: 19, name: 'MusicXML to MIDI converter', summary: 'Turn a .musicxml or .mxl score into a playable MIDI file, with repeats, ties, tempo and instruments.' },
-  related: ['/tools/midi-to-musicxml/', '/musicxml-basics/', '/tools/midi-player/', '/tools/midi-file-analyzer/', '/midi-files/'],
+  related: ['/tools/midi-to-musicxml/', '/musicxml-basics/', '/tools/musicxml-validator/', '/tools/midi-player/', '/tools/midi-file-analyzer/', '/midi-files/'],
   scripts: ['/assets/tools/musicxml-to-midi.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MusicXML to MIDI converter</h1>
@@ -45,7 +45,7 @@ export default {
 <li><strong>Instruments.</strong> Each part becomes a track named after the part, with its <code>&lt;midi-channel&gt;</code>, <code>&lt;midi-program&gt;</code>, volume and pan. Percussion parts use their <code>&lt;midi-unpitched&gt;</code> drum numbers on channel 10.</li>
 <li><strong>Compressed files.</strong> A <code>.mxl</code> file is a ZIP archive; the converter opens <code>META-INF/container.xml</code> to find the score inside.</li>
 </ul>
-<p>Grace notes are left out because they have no written duration, and ornaments such as trills are not expanded. Partwise files are supported, which is what every current notation program exports; a timewise file has to be re-exported first.</p>
+<p>Grace notes are left out because they have no written duration, and ornaments such as trills are not expanded. Partwise files are supported, which is what every current notation program exports; a timewise file has to be re-exported first. If a score will not convert or open, check it with the <a href="/tools/musicxml-validator/">MusicXML validator</a>, which lists each schema error by line and column.</p>
 <h2 id="numbers">Program and channel numbers</h2>
 <p>MusicXML counts MIDI programs and drum notes from 1, as instrument lists do, while the MIDI file stores them from 0. <code>&lt;midi-program&gt;1&lt;/midi-program&gt;</code> becomes program 0, Acoustic Grand Piano. Parts without a channel get the next free one, skipping channel 10 unless the part is percussion. The same off-by-one appears in MIDI channel numbers; see <a href="/tools/midi-file-analyzer/#channels">why channel numbers look off by one</a>.</p>
 <h2 id="samples">Sample scores</h2>

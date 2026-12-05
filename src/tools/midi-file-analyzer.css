@@ -47,3 +47,15 @@
 .mfa-paste textarea { width: 100%; font-family: var(--mono-font, ui-monospace, monospace); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: .45rem; padding: .5rem; }
 .mfa-paste button { margin-top: .5rem; }
 .mfa-stuck li { margin: .2rem 0; }
+/* Parser libraries table */
+.mfa-libs { width: 100%; border-collapse: collapse; margin: 0; }
+.mfa-libs caption { text-align: start; padding: .4rem 0; }
+.mfa-libs th, .mfa-libs td { text-align: start; vertical-align: top; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
+@media (max-width: 650px) {
+  .mfa-libs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mfa-libs, .mfa-libs tbody, .mfa-libs tr { display: block; }
+  .mfa-libs caption { display: block; }
+  .mfa-libs tr { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+  .mfa-libs td { display: block; border: 0; padding: .1rem .25rem; }
+  .mfa-libs td:nth-child(2) { font-weight: 700; }
+}

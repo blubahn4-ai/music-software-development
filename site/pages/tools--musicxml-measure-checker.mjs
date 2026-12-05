@@ -8,7 +8,7 @@ export default {
   description: 'Find MusicXML measures that are too long or too short for their time signature. Reports the part, measure and voice and the exact difference. Runs in your browser.',
   updated: '2026-12-04',
   card: { rank: 21, name: 'MusicXML measure checker', summary: 'Find measures whose notes do not add up to the time signature, by part, measure and voice.' },
-  related: ['/musicxml-basics/', '/tools/musicxml-to-midi/', '/tools/midi-to-musicxml/', '/tools/midi-file-analyzer/'],
+  related: ['/tools/musicxml-validator/', '/musicxml-basics/', '/tools/musicxml-to-midi/', '/tools/midi-to-musicxml/', '/tools/midi-file-analyzer/'],
   scripts: ['/assets/tools/musicxml-measure-checker.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MusicXML measure duration checker</h1>
@@ -53,5 +53,5 @@ export default {
 <h2 id="samples">Sample files</h2>
 <ul>${samples.map((s) => `<li><a href="/downloads/${s.file}" download>${s.file}</a>: ${s.description.replace(/</g, '&lt;')}</li>`).join('')}</ul>
 <h2 id="limits">What it does not check</h2>
-<p>This is a timing check, not a full validation. It does not compare the file with the MusicXML schema, check pitches, beams or ties, or follow repeats. It reads uncompressed partwise files; a compressed <code>.mxl</code> file has to be exported uncompressed first. Measures in unmetered (senza-misura) time are listed but not measured. To learn the elements involved, see <a href="/musicxml-basics/#divisions">divisions and duration math</a> and <a href="/musicxml-basics/#voices">voices with backup and forward</a> in MusicXML basics. To hear a file, convert it with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>. The checking code is the tested module <a href="/assets/tools/measure-check-core.mjs">measure-check-core.mjs</a>.</p>`,
+<p>This is a timing check, not a full validation. It does not compare the file with the MusicXML schema, check pitches, beams or ties, or follow repeats. For a full check against the MusicXML 4.0 schema, including compressed <code>.mxl</code> files, use the <a href="/tools/musicxml-validator/">MusicXML validator</a>. This checker reads uncompressed partwise files; a compressed <code>.mxl</code> file has to be exported uncompressed first. Measures in unmetered (senza-misura) time are listed but not measured. To learn the elements involved, see <a href="/musicxml-basics/#divisions">divisions and duration math</a> and <a href="/musicxml-basics/#voices">voices with backup and forward</a> in MusicXML basics. To hear a file, convert it with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>. The checking code is the tested module <a href="/assets/tools/measure-check-core.mjs">measure-check-core.mjs</a>.</p>`,
 };

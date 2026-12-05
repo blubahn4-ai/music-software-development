@@ -61,3 +61,31 @@
 .cmp-files { align-items: stretch; }
 .cmp-files > .cv-drop { flex: 1 1 15rem; }
 .cmp-files .cv-drop p { overflow-wrap: anywhere; font-weight: 600; }
+/* MusicXML validator */
+.mxv-verdict { font-weight: 700; font-size: 1.1rem; margin: 0; padding: .5rem .75rem; border-radius: .5rem; border: 1px solid var(--line); }
+.mxv-verdict.mxv-pass { color: #9ee6a8; border-color: #4f8f5a; }
+.mxv-verdict.mxv-fail { color: #ff9a9a; border-color: #8f4f4f; }
+.cv-report h4 { margin: .5rem 0 .25rem; }
+.mxv-errors, .mxv-checks { margin: 0; padding-left: 1.4rem; display: grid; gap: .6rem; }
+.mxv-errors li, .mxv-checks li { overflow-wrap: anywhere; min-width: 0; }
+.cv-report > *, #mxv-errors-wrap, #mxv-checks-wrap { min-width: 0; max-width: 100%; }
+.mxv-errors strong { color: #ff9a9a; }
+.mxv-path { display: block; color: var(--muted, #b9b6d3); }
+.mxv-line { margin: .3rem 0 0; padding: .4rem .6rem; font-size: .8rem; overflow-x: auto; white-space: pre; max-width: 100%; }
+.mxv-caret { color: #ff9a9a; font-weight: 700; }
+.mxv-checks li.mxv-error strong { color: #ff9a9a; }
+.mxv-checks li.mxv-warning strong { color: #ffd28a; }
+.mxv-checks li.mxv-info strong { color: #b9d3ff; }
+.mxv-checks li.mxv-ok strong { color: #9ee6a8; }
+.mxv-paste { margin-top: .5rem; }
+.mxv-paste summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.mxv-paste textarea { width: 100%; max-width: 100%; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: .45rem; padding: .5rem; font-family: ui-monospace, monospace; font-size: .85rem; }
+#mxv-parts td { vertical-align: top; }
+@media (max-width: 650px) {
+  #mxv-parts-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #mxv-parts-wrap table, #mxv-parts-wrap tbody, #mxv-parts-wrap tr { display: block; }
+  #mxv-parts-wrap tr { border-bottom: 1px solid var(--line); padding: .4rem 0; }
+  #mxv-parts-wrap td { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .5rem; border: 0; padding: .15rem .6rem; }
+  #mxv-parts-wrap td::before { content: attr(data-label); font-weight: 700; color: var(--ink); }
+  #mxv-parts-wrap caption { display: block; }
+}
