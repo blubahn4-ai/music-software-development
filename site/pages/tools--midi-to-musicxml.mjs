@@ -13,7 +13,7 @@ export default {
   description: 'Convert a .mid file to MusicXML sheet music for MuseScore, Finale, Sibelius or Dorico. Quantizes rhythms, splits voices and keeps key, time and tempo. No upload.',
   updated: '2026-12-04',
   card: { rank: 18, name: 'MIDI to MusicXML converter', summary: 'Turn a MIDI file into a MusicXML score with parts, voices, ties, key, time signatures and tempo.' },
-  related: ['/tools/musicxml-to-midi/', '/musicxml-basics/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/midi-files/'],
+  related: ['/tools/musicxml-to-midi/', '/musicxml-basics/', '/tools/musicxml-validator/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/midi-files/'],
   scripts: ['/assets/tools/midi-to-musicxml.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI to MusicXML converter</h1>
@@ -56,5 +56,5 @@ export default {
 <h2 id="tips">Getting a cleaner score</h2>
 <p>Start from a quantized file if you can: a MIDI file exported from a DAW's piano roll converts far better than a live recording. Look at the file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> first to see its tracks, channels and time signature. If a single-track file holds a whole band, the <a href="/tools/midi-format-converter/">MIDI format converter</a> can split it into one track per channel. Piano music arrives on one staff; notation programs can split it across a grand staff (in MuseScore, select the part and use Tools → Explode, or set the part to piano and move notes between staves).</p>
 <h2 id="opening">Opening the file</h2>
-<p>MuseScore, Finale, Sibelius, Dorico, Notion, Flat and Noteflight all import uncompressed <code>.musicxml</code> files: use File → Open or File → Import. The output is MusicXML 4.0 <code>score-partwise</code>, the layout described in <a href="/musicxml-basics/">MusicXML basics</a>. To go the other way, convert a score back with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>. The conversion code is a tested module, <a href="/assets/tools/midi-to-musicxml-core.mjs">midi-to-musicxml-core.mjs</a>, built on the functions explained in the MusicXML tutorial.</p>`,
+<p>MuseScore, Finale, Sibelius, Dorico, Notion, Flat and Noteflight all import uncompressed <code>.musicxml</code> files: use File → Open or File → Import. The output is MusicXML 4.0 <code>score-partwise</code>, the layout described in <a href="/musicxml-basics/">MusicXML basics</a>. To go the other way, convert a score back with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>. The conversion code is a tested module, <a href="/assets/tools/midi-to-musicxml-core.mjs">midi-to-musicxml-core.mjs</a>, built on the functions explained in the MusicXML tutorial. Its output for every MIDI test file on this site passes the <a href="/tools/musicxml-validator/">MusicXML validator</a>, which checks files against the official 4.0 schema.</p>`,
 };

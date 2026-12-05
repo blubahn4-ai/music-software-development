@@ -131,6 +131,35 @@ export default {
 <pre><code>${USAGE}</code></pre>
 <p>Besides <code>parseSmf</code>, the module exports <code>tempoMap</code> (ticks to seconds across tempo changes), <code>extractNotes</code> (Note On/Off pairs, with velocity-0 Note Ons counted as Note Offs), <code>summarize</code>, <code>writeSmf</code> and <code>rewriteSmf</code> for writing files back out, and <code>GM_PROGRAMS</code>. No licence is published for the site’s code yet; ask before reusing it in a product.</p>
 <p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>; to see what changed between two versions of a file, <a href="/tools/midi-compare/">compare them</a>.</p>
+<h2 id="libraries">MIDI parser libraries for other languages</h2>
+<p>To parse MIDI files inside your own program, an established open-source library is usually the quickest route. These read and write Standard MIDI Files and are actively published (versions checked December 2026):</p>
+<div class="scroll-x" role="region" aria-labelledby="libs-cap" tabindex="0"><table class="mfa-libs">
+<caption id="libs-cap">MIDI file parsers by language</caption>
+<thead><tr><th scope="col">Language</th><th scope="col">Library</th><th scope="col">Good for</th><th scope="col">Licence</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td><a href="https://pypi.org/project/mido/">mido</a></td><td>Messages and meta events track by track, with delta times in ticks; also live MIDI ports</td><td>MIT</td></tr>
+<tr><td>Python</td><td><a href="https://github.com/craffel/pretty-midi">pretty_midi</a></td><td>Notes as start and end times in seconds per instrument, piano rolls, analysis</td><td>MIT</td></tr>
+<tr><td>Python</td><td><a href="https://github.com/cuthbertLab/music21">music21</a></td><td>Musicology: keys, chords and notation from MIDI or MusicXML</td><td>BSD-3-Clause</td></tr>
+<tr><td>JavaScript</td><td><a href="https://github.com/Tonejs/Midi">@tonejs/midi</a></td><td>Notes with times in seconds, ready for playback in the browser</td><td>MIT</td></tr>
+<tr><td>JavaScript</td><td><a href="https://github.com/carter-thaxton/midi-file">midi-file</a></td><td>Low-level events, close to the bytes; what @tonejs/midi builds on</td><td>MIT</td></tr>
+<tr><td>C++</td><td><a href="https://github.com/craigsapp/midifile">midifile</a></td><td>Reading, editing and writing files, with time in ticks or seconds</td><td>BSD-2-Clause</td></tr>
+<tr><td>C#</td><td><a href="https://github.com/melanchall/drywetmidi">DryWetMIDI</a></td><td>Files, devices and playback in .NET, including RIFF-wrapped .rmi files</td><td>MIT</td></tr>
+<tr><td>Rust</td><td><a href="https://github.com/negamartin/midly">midly</a></td><td>Fast, zero-copy parsing; works without the standard library</td><td>Unlicense</td></tr>
+<tr><td>Go</td><td><a href="https://pkg.go.dev/gitlab.com/gomidi/midi/v2/smf">gomidi (smf package)</a></td><td>Reading and writing files and live MIDI, with a JSON form</td><td>MIT</td></tr>
+<tr><td>Java</td><td><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/sound/midi/MidiSystem.html">javax.sound.midi</a></td><td>Built in: <code>MidiSystem.getSequence(file)</code> reads, <code>MidiSystem.write</code> writes</td><td>Part of the JDK</td></tr>
+</tbody></table></div>
+<p>The two most common starting points, reading every event of a file:</p>
+<pre><code># Python, mido: delta times are in ticks (mid.ticks_per_beat per quarter note)
+import mido
+mid = mido.MidiFile("song.mid")
+for i, track in enumerate(mid.tracks):
+    for msg in track:
+        print(i, msg)</code></pre>
+<pre><code>// JavaScript, @tonejs/midi: notes with times in seconds
+import { Midi } from '@tonejs/midi';
+const midi = new Midi(await (await fetch('song.mid')).arrayBuffer());
+for (const track of midi.tracks) for (const n of track.notes) console.log(track.name, n.name, n.time, n.duration, n.velocity);</code></pre>
+<p>Whichever you use, check its output against this analyzer on the same file: the event list, ticks and byte offsets above show what is really in the file when two tools disagree, and the <a href="/midi-test-files/">MIDI test files</a> cover the cases parsers most often get wrong.</p>
 <h2 id="stuck-notes">Finding stuck notes</h2>
 <p>A note that never stops has one of three causes, and the stuck-note check above tells them apart. A <strong>missing Note Off</strong> is a Note On whose matching release (a Note Off, or a Note On with velocity 0, on the same channel and key) never arrives. A <strong>repeated Note On</strong> starts a key that is already sounding on that channel; many synths treat the pair as one note, so the first release ends it early or the second never ends. A <strong>sustain pedal left down</strong> is a CC 64 value of 64 or more with no later release, which keeps every note on that channel ringing. Each finding lists the track, channel, note and tick, so you can find it in the event inspector. The <a href="/midi-troubleshooting/#stuck-notes">stuck notes section of the troubleshooting guide</a> covers live MIDI as well.</p>`,
 };

@@ -8,7 +8,7 @@ When a visitor uses a tool, the page sends one small beacon with exactly three f
 
 | Field | Values |
 | --- | --- |
-| `tool` | one of 15 tool names (`midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
+| `tool` | one of 16 tool names (`musicxml-validator`, `midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
 | `action` | `load` (a file was opened), `run` (a result was produced), `play` (audio started; once per loaded song in the player), `download` (a file was saved), `error` (the tool could not finish) |
 | `source` | `sample` (built-in sample), `example` (a linked test file), `file` (the visitor's own file), `none` |
 
