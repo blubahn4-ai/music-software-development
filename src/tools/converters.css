@@ -58,3 +58,6 @@
 .cv-list li button { margin: 0 .4rem 0 0; }
 .cv fieldset { margin: 0; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .6rem; }
 .cv legend { padding: 0 .25rem; }
+.cmp-files { align-items: stretch; }
+.cmp-files > .cv-drop { flex: 1 1 15rem; }
+.cmp-files .cv-drop p { overflow-wrap: anywhere; font-weight: 600; }

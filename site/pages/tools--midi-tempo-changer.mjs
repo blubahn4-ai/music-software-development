@@ -12,7 +12,7 @@ export default {
   description: 'Speed up, slow down or set the BPM of a MIDI file, or flatten its tempo changes while keeping every note in time. Runs in your browser; nothing is uploaded.',
   updated: '2026-12-05',
   card: { rank: 23, name: 'MIDI tempo changer', summary: 'Change a MIDI file’s BPM by percent or to a fixed value, or flatten tempo changes without moving the notes.' },
-  related: ['/midi-troubleshooting/', '/tools/midi-player/', '/tools/midi-file-analyzer/', '/tools/midi-tick-calculator/', '/tools/midi-transposer/'],
+  related: ['/midi-troubleshooting/', '/tools/midi-player/', '/tools/midi-file-analyzer/', '/tools/midi-tick-calculator/', '/tools/midi-transposer/', '/tools/midi-compare/'],
   scripts: ['/assets/tools/midi-tempo-changer.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI tempo changer</h1>

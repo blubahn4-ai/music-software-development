@@ -240,3 +240,17 @@ test('analyzer deep links accept only plain .mid test-file names', async () => {
   const { default: downloads } = await import('../site/downloads.mjs');
   assert.ok(downloads.some((d) => d.file === 'tempo-changes.mid'), 'the walkthrough sample exists');
 });
+
+test('analyzer decodes pasted hex and Base64 into the same bytes', async () => {
+  const { parsePastedBytes } = await import('../src/tools/midi-file-analyzer.mjs');
+  const { default: downloads } = await import('../site/downloads.mjs');
+  const bytes = downloads.find((d) => d.file === 'middle-c-one-beat.mid').bytes;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
+  const b64 = Buffer.from(bytes).toString('base64');
+  for (const text of [hex, hex.toUpperCase(), hex.replace(/ /g, ''), hex.split(' ').map((h) => `0x${h}`).join(', '), b64, `data:audio/midi;base64,${b64}`, b64.match(/.{1,20}/g).join('\n')]) {
+    assert.deepEqual(parsePastedBytes(text), bytes, text.slice(0, 30));
+  }
+  assert.throws(() => parsePastedBytes(''), /Paste the bytes/);
+  assert.throws(() => parsePastedBytes('4D 5'), /odd number/);
+  assert.throws(() => parsePastedBytes('zz top!'), /neither hex nor/);
+});

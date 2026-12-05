@@ -6,6 +6,7 @@ import {
 } from './midi-file-analyzer.mjs';
 import { renderSong } from './wav-core.mjs';
 import { download } from './file-tool.mjs';
+import { track } from '../usage.mjs';
 import {
   HIDDEN_LOOKAHEAD_SECONDS, LOOKAHEAD_SECONDS, PreviewSynth, TIMER_MS, lowerBoundByStart, notesInWindow, sustainedAt,
 } from './synth.mjs';
@@ -228,6 +229,8 @@ function initPlayer(root) {
   const wavStatus = $('mp-wav-status');
   const analyzeLink = $('mp-analyze');
   let fileName = 'song.mid';
+  let source = 'file'; // 'sample' | 'example' | 'file', for aggregate counting only
+  let counted = false; // count one 'play' per loaded song
 
   let song = null;
   let audio = null;
@@ -336,6 +339,7 @@ function initPlayer(root) {
     playButton.textContent = 'Pause';
     playButton.setAttribute('aria-pressed', 'true');
     status.textContent = `Playing from ${formatTime(position, 1)}.`;
+    if (!counted) { counted = true; track('midi-player', 'play', source); }
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(loop);
   }
@@ -428,7 +432,7 @@ function initPlayer(root) {
     }
   }
 
-  async function load(bytes, name) {
+  async function load(bytes, name, from = 'file') {
     stop();
     alert.replaceChildren();
     status.textContent = `Reading ${name}…`;
@@ -442,11 +446,15 @@ function initPlayer(root) {
       const p = document.createElement('p');
       p.textContent = errorMessage(error);
       alert.append(p);
+      track('midi-player', 'error', from);
       return;
     }
     muted.clear();
     soloed.clear();
     fileName = name;
+    source = from;
+    counted = false;
+    track('midi-player', 'load', from);
     wavStatus.textContent = '';
     // The analyzer can open this site's test files directly; other files have to be chosen there again.
     const example = exampleName(name);
@@ -489,7 +497,7 @@ function initPlayer(root) {
       }
     },
   });
-  $('mp-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid'));
+  $('mp-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid', 'sample'));
   wavButton.addEventListener('click', async () => {
     if (!song) return;
     if (playing) pause();
@@ -500,10 +508,12 @@ function initPlayer(root) {
       const result = await renderSong(song, { include: audible });
       const name = fileName.replace(/\.(mid|midi|rmi|kar)$/i, '') + '.wav';
       download(result.wav, name, 'audio/wav');
+      track('midi-player', 'download', source);
       wavStatus.textContent = `Saved ${name}: ${formatTime(result.seconds, 1)}, ${result.notes} notes, ${(result.wav.length / 1048576).toFixed(1)} MB.` +
         (result.truncated ? ' The file was cut at 15 minutes.' : '');
     } catch (error) {
       wavStatus.textContent = `Could not render WAV: ${error.message}`;
+      track('midi-player', 'error', source);
     } finally {
       wavButton.disabled = false;
     }
@@ -518,7 +528,7 @@ function initPlayer(root) {
         if (!res.ok) throw new Error(`The test file ${example} could not be loaded (HTTP ${res.status}).`);
         return res.arrayBuffer();
       })
-      .then((buffer) => load(new Uint8Array(buffer), example))
+      .then((buffer) => load(new Uint8Array(buffer), example, 'example'))
       .catch((error) => {
         status.textContent = '';
         const p = document.createElement('p');

@@ -8,7 +8,7 @@ export default {
   description: 'A programmer’s introduction to MIDI: the signal chain, note numbers, channels, velocity, the bytes of a note, and a first Web MIDI program.',
   updated: '2026-12-02',
   card: { rank: 1, name: 'MIDI tutorial', summary: 'Start here: follow a note from a keyboard through three bytes to a synthesizer, then write your first MIDI program.', anchor: 'L001' },
-  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/midi-troubleshooting/', '/tools/midi-note/', '/tools/midi-message-decoder/'],
+  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/midi-troubleshooting/', '/tools/midi-note/', '/tools/midi-message-decoder/', '/tools/midi-file-analyzer/', '/tools/midi-player/'],
   content: `<h1>MIDI tutorial for programmers</h1>
 <p>MIDI is a protocol for describing performances, not a sound format. A keyboard does not send audio. It sends short messages such as “key 60 went down on channel 1, fairly hard”. Something else turns those messages into sound. As a programmer, you read and write a few bytes at a time and decide what they mean.</p>
 <p>This tutorial covers the MIDI 1.0 basics in the order you will meet them: the signal chain, note numbers, channels and velocity, the bytes of a note, and a first program that reads and sends messages. At the end there is a path through the rest of the site.</p>
@@ -83,5 +83,5 @@ ${snippet('first-midi-program.mjs', 'program')}
 <li><a href="/web-audio-timing/">Web Audio scheduling</a>: playing sound on time in the browser.</li>
 <li><a href="/musicxml-basics/">MusicXML basics</a> and <a href="/music-sdk/">choosing an SDK</a> when your project grows.</li>
 </ol>
-<p>Tools to keep open while you learn: the <a href="/tools/midi-note/">note calculator</a>, the <a href="/tools/midi-cc-chart/">MIDI CC chart</a>, the <a href="/tools/midi-player/">MIDI player</a> and the downloadable <a href="/midi-test-files/">MIDI test files</a>.</p>`,
+<p>Tools to keep open while you learn: the <a href="/tools/midi-note/">note calculator</a>, the <a href="/tools/midi-cc-chart/">MIDI CC chart</a>, the <a href="/tools/midi-player/">online MIDI player</a> and the downloadable <a href="/midi-test-files/">MIDI test files</a>. When you start working with files, the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> parses any .mid file (or pasted bytes) event by event, and <a href="/tools/midi-compare/">MIDI compare</a> shows exactly what changed between two versions.</p>`,
 };

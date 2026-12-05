@@ -1,4 +1,5 @@
 import { noteInfo, makeMidi } from './midi.mjs';
+import { track } from './usage.mjs';
 
 let audio;
 async function getAudio() {
@@ -79,6 +80,7 @@ if (sequence) {
       });
       stop.disabled = false;
       status.textContent = 'Playing one bar.';
+      track('step-sequencer', 'play');
       timer = setTimeout(() => { silence(); status.textContent = 'Finished.'; }, (interval * 16 + 0.04) * 1000);
     } catch {
       silence();
@@ -95,5 +97,6 @@ if (sequence) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status.textContent = 'MIDI export created.';
+    track('step-sequencer', 'download');
   });
 }

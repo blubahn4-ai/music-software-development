@@ -2,6 +2,7 @@ import { changeTempo } from './tempo-change-core.mjs';
 import { parseSmf, summarize } from '../lib/smf.mjs';
 import { formatTime, errorMessage } from './midi-file-analyzer.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
+import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('tch');
@@ -27,6 +28,7 @@ if (root) {
     } catch (e) {
       status.textContent = '';
       error.textContent = `${file.name}: ${errorMessage(e)}`;
+      track('midi-tempo-changer', 'error', file.source);
       $('tch-apply').disabled = true;
     }
   }
@@ -38,7 +40,8 @@ if (root) {
     error.textContent = '';
     try {
       result = changeTempo(loaded.bytes, { mode: mode(), factor: Number($('tch-factor').value) / 100, bpm: Number($('tch-bpm').value) });
-    } catch (e) { error.textContent = e.message; $('tch-report').hidden = true; return; }
+    } catch (e) { error.textContent = e.message; $('tch-report').hidden = true; track('midi-tempo-changer', 'error', loaded.source); return; }
+    track('midi-tempo-changer', 'run', loaded.source);
     facts($('tch-facts'), [
       ['Before', `${formatTime(result.before.durationSeconds, 2)}; tempo ${bpmText(result.before.tempos)}`],
       ['After', `${formatTime(result.after.durationSeconds, 2)}; tempo ${bpmText(result.after.tempos)}`],
@@ -47,6 +50,6 @@ if (root) {
     $('tch-report').hidden = false;
     status.textContent = `Changed the tempo of ${loaded.name}. Download the new file below.`;
   });
-  $('tch-download').addEventListener('click', () => { if (result) download(result.bytes, rename(loaded.name, `-${mode() === 'scale' ? `${$('tch-factor').value}pct` : `${$('tch-bpm').value}bpm`}.mid`), 'audio/midi'); });
+  $('tch-download').addEventListener('click', () => { if (result) track('midi-tempo-changer', 'download', loaded.source); if (result) download(result.bytes, rename(loaded.name, `-${mode() === 'scale' ? `${$('tch-factor').value}pct` : `${$('tch-bpm').value}bpm`}.mid`), 'audio/midi'); });
   syncFields();
 }

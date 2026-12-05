@@ -1,5 +1,6 @@
 import { checkMeasures, quarters, describeLength, MAX_BYTES } from './measure-check-core.mjs';
 import { fileSource, fetchSample, facts } from './file-tool.mjs';
+import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('mxc');
@@ -12,13 +13,14 @@ if (root) {
   };
   const LABELS = ['Status', 'Part', 'Measure', 'Voice', 'Expected', 'Found', 'Difference', 'Details'];
   const cell = (text, i) => { const td = Object.assign(document.createElement('td'), { textContent: text }); td.dataset.label = LABELS[i]; return td; };
-  function run({ name, bytes }) {
+  function run({ name, bytes, source }) {
     error.textContent = '';
     report.hidden = true;
     if (bytes.length > MAX_BYTES) { error.textContent = `${name} is larger than 10 MB, so it was not checked.`; return; }
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) { error.textContent = `${name} is a compressed .mxl file. Export uncompressed MusicXML (.musicxml) from your notation program and check that instead.`; return; }
     let result;
-    try { result = checkMeasures(decode(bytes)); } catch (e) { error.textContent = `${name}: ${e.message}`; status.textContent = ''; return; }
+    try { result = checkMeasures(decode(bytes)); } catch (e) { error.textContent = `${name}: ${e.message}`; status.textContent = ''; track('musicxml-measure-checker', 'error', source); return; }
+    track('musicxml-measure-checker', 'run', source);
     const problems = result.findings.filter((f) => f.severity !== 'info');
     facts($('mxc-facts'), [
       ['File', name],

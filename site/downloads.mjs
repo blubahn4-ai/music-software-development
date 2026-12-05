@@ -297,6 +297,41 @@ const files = [
       ],
     }),
     expect: { format: 0, tracks: 1, division: '480 ticks per quarter note', notes: 38, durationSeconds: 4, checks: ['Channels 1, 2 and 10', 'Splitting by channel gives a conductor track plus three tracks'] },
+  },  {
+    file: 'compare-original.mid',
+    title: 'Compare pair: original',
+    description:
+      'The first of two files made for testing MIDI comparison. Format 1 at 120 BPM in 4/4: a piano melody on channel 1 (C4 up to C5 in quarter notes, with volume CC 7 = 100) and a bass on channel 2 (program 32, Acoustic Bass, four half-note C2s). 12 notes, 4 seconds. Compare it with compare-edited.mid to see six documented differences.',
+    bytes: writeSmf({
+      format: 1,
+      division: PPQ,
+      tracks: [
+        [meta(0, textMeta(0x03, 'Compare test')), meta(0, tempoMeta(120)), meta(0, timeSignatureMeta(4, 4)), meta(3840, EOT)],
+        [meta(0, textMeta(0x03, 'Piano')), { tick: 0, bytes: channelBytes('programChange', 0, 0) }, { tick: 0, bytes: channelBytes('controlChange', 0, 7, 100) },
+          ...[60, 62, 64, 65, 67, 69, 71, 72].flatMap((p, i) => note(i * 480, 480, p, 90, 0))],
+        [meta(0, textMeta(0x03, 'Bass')), { tick: 0, bytes: channelBytes('programChange', 1, 32) }, ...[0, 1, 2, 3].flatMap((i) => note(i * 960, 960, 36, 100, 1))],
+      ],
+    }),
+    expect: { format: 1, tracks: 3, division: '480 ticks per quarter note', notes: 12, durationSeconds: 4, checks: ['Piano C4–C5 quarter notes on channel 1', 'Bass program 32 on channel 2'] },
+  },
+  {
+    file: 'compare-edited.mid',
+    title: 'Compare pair: edited',
+    description:
+      'An edited copy of compare-original.mid with six documented changes: tempo 120 → 126 BPM; E4 velocity 90 → 60; F4 moved an eighth note later; A4 removed; D5 added after the last C5; the last bass note shortened from a half to a quarter note; the bass program changed from 32 to 33; and a sustain pedal press and release (CC 64) added on channel 1. 12 notes, 9 beats at 126 BPM.',
+    bytes: writeSmf({
+      format: 1,
+      division: PPQ,
+      tracks: [
+        [meta(0, textMeta(0x03, 'Compare test')), meta(0, tempoMeta(126)), meta(0, timeSignatureMeta(4, 4)), meta(4320, EOT)],
+        [meta(0, textMeta(0x03, 'Piano')), { tick: 0, bytes: channelBytes('programChange', 0, 0) }, { tick: 0, bytes: channelBytes('controlChange', 0, 7, 100) },
+          { tick: 0, bytes: channelBytes('controlChange', 0, 64, 127) }, { tick: 1920, bytes: channelBytes('controlChange', 0, 64, 0) },
+          ...note(0, 480, 60, 90, 0), ...note(480, 480, 62, 90, 0), ...note(960, 480, 64, 60, 0), ...note(1680, 480, 65, 90, 0),
+          ...note(1920, 480, 67, 90, 0), ...note(2880, 480, 71, 90, 0), ...note(3360, 480, 72, 90, 0), ...note(3840, 480, 74, 90, 0)],
+        [meta(0, textMeta(0x03, 'Bass')), { tick: 0, bytes: channelBytes('programChange', 1, 33) }, ...[0, 1, 2].flatMap((i) => note(i * 960, 960, 36, 100, 1)), ...note(2880, 480, 36, 100, 1)],
+      ],
+    }),
+    expect: { format: 1, tracks: 3, division: '480 ticks per quarter note', notes: 12, durationSeconds: (9 * Math.round(60_000_000 / 126)) / 1_000_000, checks: ['Tempo 126 BPM', 'Six differences from compare-original.mid'] },
   },
 ];
 

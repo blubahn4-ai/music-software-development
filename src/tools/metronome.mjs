@@ -1,6 +1,7 @@
 // Web Audio metronome. A 25 ms timer books clicks ~100 ms ahead on AudioContext.currentTime;
 // the visual indicator compares those booked times with the audio clock on each animation frame.
 import { MIN_BPM, MAX_BPM, clampBpm, createTaps, tap, startPosition, scheduleUntil } from './metronome-core.mjs';
+import { track } from '../usage.mjs';
 
 const LOOKAHEAD = 0.1; // seconds booked ahead while visible
 const HIDDEN_LOOKAHEAD = 1.0; // background tabs may run timers only about once a second
@@ -152,6 +153,7 @@ if (root) {
       return;
     }
     if (running) return;
+    track('metronome', 'play');
     if (!master) {
       master = context.createGain();
       master.connect(context.destination);
