@@ -3,6 +3,7 @@ import { parseSmf, summarize } from '../lib/smf.mjs';
 import { formatTime, errorMessage } from './midi-file-analyzer.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
+import { addPlayResultLink } from './handoff.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('tch');
@@ -51,5 +52,6 @@ if (root) {
     status.textContent = `Changed the tempo of ${loaded.name}. Download the new file below.`;
   });
   $('tch-download').addEventListener('click', () => { if (result) track('midi-tempo-changer', 'download', loaded.source); if (result) download(result.bytes, rename(loaded.name, `-${mode() === 'scale' ? `${$('tch-factor').value}pct` : `${$('tch-bpm').value}bpm`}.mid`), 'audio/midi'); });
+  addPlayResultLink($('tch-download'), () => (result ? { bytes: result.bytes, name: rename(loaded.name, '-tempo.mid') } : null));
   syncFields();
 }

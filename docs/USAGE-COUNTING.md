@@ -10,7 +10,7 @@ When a visitor uses a tool, the page sends one small beacon with exactly three f
 | --- | --- |
 | `tool` | one of 16 tool names (`musicxml-validator`, `midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
 | `action` | `load` (a file was opened), `run` (a result was produced), `play` (audio started; once per loaded song in the player), `download` (a file was saved), `error` (the tool could not finish) |
-| `source` | `sample` (built-in sample), `example` (a linked test file), `file` (the visitor's own file), `none` |
+| `source` | `sample` (built-in sample), `example` (a linked test file), `file` (the visitor's own file), `handoff` (a file passed from another tool on this site in the same tab, see `src/tools/handoff.mjs`), `none` |
 
 The Pages Function `functions/api/usage.js` validates the beacon against `src/usage-schema.mjs` and adds 1 to a daily total: `(day, tool, action, source, test) → count`. `test` is 0 for every real visitor (see *Synthetic test counts* below).
 

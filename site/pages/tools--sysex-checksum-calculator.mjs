@@ -30,7 +30,7 @@ export default {
 <div><label for="b-address">Address</label><input id="b-address" type="text" value="40 00 7F" autocomplete="off" spellcheck="false"></div>
 <div><label for="b-data">Data</label><input id="b-data" type="text" value="00" autocomplete="off" spellcheck="false"></div>
 </div>
-<output id="b-out" class="calc-out hexline" for="b-device b-model b-address b-data" aria-live="polite">${hex(GS_RESET)}</output></div>
+<output id="b-out" tabindex="0" class="calc-out hexline" for="b-device b-model b-address b-data" aria-live="polite">${hex(GS_RESET)}</output></div>
 <div class="calc-panel"><h3>Check a complete message</h3>
 <label for="c-message">Message F0 … F7 (hex)</label><textarea id="c-message" rows="3" autocomplete="off" spellcheck="false">${hex(GS_RESET)}</textarea>
 <div class="calc-row">

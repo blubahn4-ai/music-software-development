@@ -40,8 +40,18 @@ export default {
 <div><label for="mp-volume">Volume</label><input id="mp-volume" type="range" min="0" max="100" step="1" value="70" aria-valuetext="70%"></div>
 <div class="mp-check"><input id="mp-follow" type="checkbox" checked><label for="mp-follow">Follow the playhead</label></div>
 </div>
+<fieldset class="mp-practice"><legend>Practice</legend>
+<div class="mp-practice-row"><div><label for="mp-speed">Speed</label><select id="mp-speed"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.1">110%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></div>
+<div><label for="mp-transpose">Transpose (semitones)</label><select id="mp-transpose"><option value="-12">-12</option><option value="-11">-11</option><option value="-10">-10</option><option value="-9">-9</option><option value="-8">-8</option><option value="-7">-7</option><option value="-6">-6</option><option value="-5">-5</option><option value="-4">-4</option><option value="-3">-3</option><option value="-2">-2</option><option value="-1">-1</option><option value="0" selected>0 (original key)</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option><option value="7">+7</option><option value="8">+8</option><option value="9">+9</option><option value="10">+10</option><option value="11">+11</option><option value="12">+12</option></select></div></div>
+<div class="mp-loop"><button type="button" id="mp-loop-a">Set loop start</button><button type="button" id="mp-loop-b">Set loop end</button><button type="button" id="mp-loop-clear" class="mp-secondary">Clear loop</button></div>
+<div class="mp-practice-row"><div class="mp-check"><input id="mp-loop" type="checkbox" disabled><label for="mp-loop">Loop between start and end</label></div>
+<div class="mp-check"><input id="mp-snap" type="checkbox" checked><label for="mp-snap">Snap loop to bar lines</label></div></div>
+<p id="mp-loop-status" class="mp-hint" role="status" aria-live="polite">No loop set.</p>
+<p class="mp-hint">Speed, transposition and the loop change only what you hear. To save a slower, faster or transposed file, open it in the tempo changer or the transposer below.</p>
+</fieldset>
 <div class="mp-export"><button type="button" id="mp-wav">Download as WAV</button> <a id="mp-analyze" href="/tools/midi-file-analyzer/">Inspect this file in the MIDI analyzer</a></div>
 <p id="mp-wav-status" class="mp-hint" role="status" aria-live="polite"></p>
+<div class="mp-hub"><h2 id="mp-hub-h">Do more with this file</h2><p class="mp-hint">Opens the same file in another tool on this site, without choosing it again. It is passed inside this browser tab only; nothing is uploaded.</p><div id="mp-hub" aria-labelledby="mp-hub-h"></div></div>
 <p class="mp-hint">Click the roll to jump to that moment. Scroll sideways (or Shift + wheel) over the roll to look around. The space bar plays and pauses when the focus is not on a form control.</p>
 <h2>Channels</h2>
 <p>Colours match the notes in the roll. Mute silences a channel; Solo plays only the soloed channels.</p>
@@ -50,6 +60,15 @@ export default {
 </section>
 <p>Want the numbers behind the notes? Open the same file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Need something to play? Every file on the <a href="/midi-test-files/">MIDI test files</a> page has a “Play in the MIDI player” link, for example <a href="/tools/midi-player/?example=format-0-three-channels.mid">a short band arrangement with piano, bass and drums</a> or <a href="/tools/midi-player/?example=tempo-changes.mid">a file with three tempo changes</a>.</p>
 
+<h2 id="practice">Practise a part: slow down, loop and transpose</h2>
+<p>The player doubles as a practice tool for learning a part from a MIDI file:</p>
+<ul>
+<li><strong>Slow down or speed up</strong> from 50% to 150%. The pitch stays the same, because every note is synthesized at its own pitch rather than stretching a recording. For a file with one tempo, the status line shows the resulting BPM.</li>
+<li><strong>Loop a passage:</strong> play or seek to where it starts and choose <em>Set loop start</em>, then move to where it ends and choose <em>Set loop end</em>. With <em>Snap loop to bar lines</em> on, the loop starts at the beginning of that bar and ends at the end of the bar, so it repeats in time. The loop is shaded yellow on the piano roll.</li>
+<li><strong>Transpose</strong> up or down by up to an octave to play along in a comfortable key. Drums on channel 10 are not transposed.</li>
+<li>Combine them with <strong>Solo</strong> to hear just the part you are learning, or <strong>Mute</strong> it to play it yourself over the backing.</li>
+</ul>
+<p>These settings change only what you hear. To save the change into a file, use the <a href="/tools/midi-tempo-changer/">tempo changer</a> or the <a href="/tools/midi-transposer/">transposer</a>; the <em>Do more with this file</em> links pass the open file along.</p>
 <h2 id="how-to">How to play a MIDI file online</h2>
 <ol>
 <li>Choose a .mid or .midi file, drag it onto the box, or load the sample song. Karaoke (.kar) and RIFF (.rmi) files work too.</li>

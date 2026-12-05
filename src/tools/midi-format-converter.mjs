@@ -2,6 +2,7 @@ import { convertFormat } from './midi-format-core.mjs';
 import { parseSmf } from '../lib/smf.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
+import { addPlayResultLink } from './handoff.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('fmt');
@@ -44,4 +45,5 @@ if (root) {
   $('fmt-to0').addEventListener('click', () => convert(0));
   $('fmt-to1').addEventListener('click', () => convert(1));
   $('fmt-download').addEventListener('click', () => { if (result) { download(result.bytes, rename(loaded.name, `-format-${result.to.format}.mid`), 'audio/midi'); track('midi-format-converter', 'download', loaded.source); } });
+  addPlayResultLink($('fmt-download'), () => (result ? { bytes: result.bytes, name: rename(loaded.name, `-format-${result.to.format}.mid`) } : null));
 }

@@ -11,7 +11,7 @@ export const TOOLS = new Set([
 /** load: a file was opened; run: the tool produced a result; play: audio started; download: a file was saved; error: the tool could not finish. */
 export const ACTIONS = new Set(['load', 'run', 'play', 'download', 'error']);
 /** Where the input came from, without saying what it was: a built-in sample, a linked test file, or the visitor's own file. */
-export const SOURCES = new Set(['sample', 'example', 'file', 'none']);
+export const SOURCES = new Set(['sample', 'example', 'file', 'handoff', 'none']);
 
 /** Validates a beacon body. Returns { tool, action, source } or null. */
 export function parseUsage(text) {

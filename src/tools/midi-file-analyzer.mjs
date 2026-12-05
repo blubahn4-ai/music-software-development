@@ -5,6 +5,7 @@ import {
   textMeta, timeSignatureMeta, writeSmf,
 } from '../lib/smf.mjs';
 import { track } from '../usage.mjs';
+import { takeFile } from './handoff.mjs';
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const PAGE_SIZE = 500;
@@ -525,6 +526,9 @@ export function bindFilePicker({ input, zone, onFile }) {
     const file = e.dataTransfer?.files?.[0];
     if (file) onFile(file);
   });
+  // A file passed from another tool on this site (see handoff.mjs) opens straight away.
+  const handed = typeof sessionStorage === 'undefined' ? null : takeFile();
+  if (handed) setTimeout(() => onFile(new File([handed.bytes], handed.name), { source: 'handoff' }), 0);
   // Keep the browser from navigating away to a file dropped next to the zone.
   window.addEventListener('dragover', (e) => {
     if (hasFiles(e) && !zone.contains(e.target)) {
@@ -728,9 +732,9 @@ function initAnalyzer(root) {
   bindFilePicker({
     input: $('mfa-file'),
     zone: $('mfa-drop'),
-    onFile: async (file) => {
+    onFile: async (file, meta) => {
       try {
-        await load(await readMidiFile(file), file.name);
+        await load(await readMidiFile(file), file.name, meta?.source ?? 'file');
       } catch (error) {
         status.textContent = '';
         alert.replaceChildren(el('p', errorMessage(error)));
