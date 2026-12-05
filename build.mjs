@@ -45,16 +45,17 @@ export async function loadPages() {
   return pages.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.path.localeCompare(b.path));
 }
 
-const card = (page) =>
-  '<article class="card"' + (page.card.anchor ? ' id="' + page.card.anchor + '"' : '') + '><h3><a href="' + page.path + '">' +
-  page.card.name + '</a></h3><p>' + page.card.summary + '</p></article>';
+// `level` is the card heading level: 3 under a section heading (home page), 2 directly under the page's h1 (WCAG heading order).
+const card = (page, level = 3) =>
+  '<article class="card"' + (page.card.anchor ? ' id="' + page.card.anchor + '"' : '') + `><h${level}><a href="` + page.path + '">' +
+  page.card.name + `</a></h${level}><p>` + page.card.summary + '</p></article>';
 
-export const cards = (pages, kind) =>
+export const cards = (pages, kind, level = 3) =>
   '<div class="grid">' +
   pages
     .filter((p) => p.kind === kind && p.card)
     .sort((a, b) => (a.card.rank ?? 1e9) - (b.card.rank ?? 1e9) || a.path.localeCompare(b.path))
-    .map(card)
+    .map((p) => card(p, level))
     .join('') +
   '</div>';
 
@@ -135,8 +136,13 @@ export function renderPage(page, pages, { indexable }) {
       '</ol></nav>'
     : '';
   const content = page.content
-    .replace('{{GUIDE_CARDS}}', () => cards(pages, 'guide'))
-    .replace('{{TOOL_CARDS}}', () => cards(pages, 'tool'));
+    .replace(/\{\{GUIDE_CARDS( h2)?\}\}/, (m, h2) => cards(pages, 'guide', h2 ? 2 : 3))
+    .replace(/\{\{TOOL_CARDS( h2)?\}\}/, (m, h2) => cards(pages, 'tool', h2 ? 2 : 3))
+    // Code blocks can scroll sideways; tabindex lets keyboard users reach and scroll them (WCAG 2.1.1, axe
+    // scrollable-region-focusable).
+    .replace(/<pre(?![^>]*\btabindex=)(\s[^>]*)?>/g, (m, attrs = '') => `<pre tabindex="0"${attrs}>`)
+    // Wide tables scroll inside their figure on phones; the figure needs to be reachable by keyboard too.
+    .replace(/<figure(?![^>]*\btabindex=)(\s[^>]*)?>(\s*<table)/g, (m, attrs = '', table) => `<figure tabindex="0"${attrs}>${table}`);
   const related = (page.related ?? []).map((p) => byPath.get(p));
   const relatedBlock = related.length
     ? '<aside class="related" aria-labelledby="related-heading"><h2 id="related-heading">Related</h2><ul>' +

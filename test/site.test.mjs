@@ -160,3 +160,20 @@ test('structured data parses; no inline executable scripts; referenced scripts e
   assert.match(toolHtml, /"@type":"WebApplication"/);
   assert.match(toolHtml, /"@type":"BreadcrumbList"/);
 });
+
+test('every code block in the built pages is keyboard-focusable', async () => {
+  const { renderPage, loadPages } = await import('../build.mjs');
+  const pages = await loadPages();
+  for (const page of pages) {
+    const html = renderPage(page, pages, { indexable: true });
+    const bad = html.match(/<pre(?![^>]*tabindex=)[^>]*>/g) ?? [];
+    assert.deepEqual(bad, [], page.path);
+    assert.deepEqual(html.match(/<figure(?![^>]*tabindex=)[^>]*>\s*<table/g) ?? [], [], `${page.path}: table figures`);
+    // Headings never skip a level (h1 then h3 with no h2 in between).
+    let last = 1;
+    for (const [, n] of html.matchAll(/<h([1-6])[\s>]/g)) {
+      assert.ok(Number(n) <= last + 1, `${page.path}: h${n} after h${last}`);
+      last = Number(n);
+    }
+  }
+});

@@ -1,6 +1,7 @@
 // Browser UI for /tools/midi-transposer/. All work happens locally; files are never uploaded.
 import { rangeText, transposeSmf, transposedFileName } from './transpose-core.mjs';
 import { track } from '../usage.mjs';
+import { addPlayResultLink, takeFile } from './handoff.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fileInput = $('xp-file');
@@ -88,9 +89,9 @@ async function load(file) {
     return;
   }
   status.textContent = `Reading ${file.name}…`;
-  loaded = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+  loaded = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), source: file.handoff ? 'handoff' : 'file' };
   update();
-  track('midi-transposer', result ? 'load' : 'error', 'file');
+  track('midi-transposer', result ? 'load' : 'error', loaded.source);
 }
 
 fileInput.addEventListener('change', () => load(fileInput.files[0]));
@@ -130,7 +131,11 @@ downloadButton.addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   status.textContent = `Saved ${name} (${result.bytes.length.toLocaleString('en')} bytes).`;
-  track('midi-transposer', 'download', 'file');
+  track('midi-transposer', 'download', loaded.source);
 });
+addPlayResultLink(downloadButton, () => (result && loaded ? { bytes: result.bytes, name: transposedFileName(loaded.name, semitones()) } : null));
+// A file passed from another tool on this site (see handoff.mjs) opens straight away.
+const handed = takeFile();
+if (handed) load(Object.assign(new File([handed.bytes], handed.name), { handoff: true }));
 
 update();

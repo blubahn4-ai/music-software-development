@@ -7,6 +7,7 @@ import {
 import { renderSong } from './wav-core.mjs';
 import { download } from './file-tool.mjs';
 import { track } from '../usage.mjs';
+import { toolLinks, sendFile } from './handoff.mjs';
 import {
   HIDDEN_LOOKAHEAD_SECONDS, LOOKAHEAD_SECONDS, PreviewSynth, TIMER_MS, lowerBoundByStart, notesInWindow, sustainedAt,
 } from './synth.mjs';
@@ -123,6 +124,46 @@ export function prepareSong(bytes) {
   };
 }
 
+// ---------------------------------------------------------------- practice helpers
+
+/** Playback speeds offered for practice (the pitch does not change: notes are synthesized at their own pitch). */
+export const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+export const TRANSPOSE_RANGE = 12;
+
+/** The pitch a note is heard at after transposing; drums (channel 10) never move. null if outside 0–127. */
+export function soundingPitch(note, transpose) {
+  if (!transpose || note.channel === 9) return note.pitch;
+  const p = note.pitch + transpose;
+  return p < 0 || p > 127 ? null : p;
+}
+
+/** Moves a time to the bar line at or before it ('down') or at or after it ('up'). Without bars, returns t. */
+export function snapToBar(bars, t, direction, duration = Infinity) {
+  if (!bars.length) return t;
+  if (direction === 'down') {
+    let best = 0;
+    for (const b of bars) if (b.time <= t + 1e-6) best = b.time; else break;
+    return best;
+  }
+  for (const b of bars) if (b.time >= t - 1e-6) return Math.min(b.time, duration);
+  return duration;
+}
+
+/** A valid loop from two marks (in any order), or null when they are missing or closer than 0.25 s. */
+export function loopRange(a, b, duration) {
+  if (a === null || b === null || a === undefined || b === undefined) return null;
+  const start = Math.max(0, Math.min(a, b));
+  const end = Math.min(duration, Math.max(a, b));
+  return end - start >= 0.25 ? { start, end } : null;
+}
+
+/** The bar number a time falls in, for labels ("bar 5"). */
+export function barAt(bars, t) {
+  let bar = bars[0]?.bar ?? 1;
+  for (const b of bars) if (b.time <= t + 1e-6) bar = b.bar; else break;
+  return bar;
+}
+
 export function channelName(c) {
   if (c.channel === 9) return 'Channel 10 · percussion';
   const names = c.programs.map((p) => GM_PROGRAMS[p]);
@@ -131,7 +172,7 @@ export function channelName(c) {
 
 // ---------------------------------------------------------------- drawing
 
-function drawRoll(canvas, song, view, playhead, audible) {
+function drawRoll(canvas, song, view, playhead, audible, loop = null) {
   const ctx = canvas.getContext('2d');
   const dpr = canvas.width / view.width || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -152,6 +193,20 @@ function drawRoll(canvas, song, view, playhead, audible) {
   }
   const t0 = view.scroll;
   const t1 = xToTime(view, view.width);
+  // Loop region (A–B), drawn under the notes.
+  if (loop) {
+    const x0 = Math.max(view.keyWidth, timeToX(view, loop.start));
+    const x1 = Math.min(view.width, timeToX(view, loop.end));
+    if (x1 > x0) {
+      ctx.fillStyle = loop.on ? 'rgba(255, 209, 102, 0.16)' : 'rgba(255, 255, 255, 0.07)';
+      ctx.fillRect(x0, 0, x1 - x0, view.height);
+    }
+    ctx.fillStyle = '#ffd166';
+    for (const t of [loop.start, loop.end]) {
+      const x = timeToX(view, t);
+      if (x >= view.keyWidth && x <= view.width) ctx.fillRect(Math.round(x) - 1, 0, 2, view.height);
+    }
+  }
   // Bar lines with numbers where there is room.
   if (song) {
     let lastLabel = -Infinity;
@@ -228,7 +283,19 @@ function initPlayer(root) {
   const wavButton = $('mp-wav');
   const wavStatus = $('mp-wav-status');
   const analyzeLink = $('mp-analyze');
+  // The visitor's own file goes along to the analyzer (examples are passed by name in the link instead).
+  analyzeLink.addEventListener('click', () => { if (fileBytes && !analyzeLink.search) sendFile(fileBytes, fileName, '/tools/midi-file-analyzer/'); });
+  const speedSelect = $('mp-speed');
+  const transposeSelect = $('mp-transpose');
+  const loopToggle = $('mp-loop');
+  const snapToggle = $('mp-snap');
+  const loopStatus = $('mp-loop-status');
   let fileName = 'song.mid';
+  let fileBytes = null;
+  let rate = 1;
+  let transpose = 0;
+  let markA = null;
+  let markB = null;
   let source = 'file'; // 'sample' | 'example' | 'file', for aggregate counting only
   let counted = false; // count one 'play' per loaded song
 
@@ -249,7 +316,14 @@ function initPlayer(root) {
   let cssHeight = 0;
 
   const audible = (channel) => !muted.has(channel) && (soloed.size === 0 || soloed.has(channel));
-  const songTime = () => (playing ? anchor.song + (audio.currentTime - anchor.context) : position);
+  const songTime = () => (playing ? anchor.song + (audio.currentTime - anchor.context) * rate : position);
+  const toContext = (t) => anchor.context + (t - anchor.song) / rate;
+  const activeLoop = () => (loopToggle.checked && song ? loopRange(markA, markB, song.duration) : null);
+  const playNote = (n, when, end) => {
+    const pitch = soundingPitch(n, transpose);
+    if (pitch === null) return;
+    synth.play(pitch === n.pitch ? n : { ...n, pitch }, when, end);
+  };
   const view = () =>
     makeView({ width: cssWidth, height: cssHeight, low: song?.low ?? 48, high: song?.high ?? 71, pxPerSecond: Number(zoom.value), scroll });
 
@@ -271,7 +345,8 @@ function initPlayer(root) {
       scroll = followScroll(t, scroll, visibleSeconds(v), song.duration);
       v.scroll = scroll;
     }
-    drawRoll(canvas, song, v, t, audible);
+    const range = song ? loopRange(markA, markB, song.duration) : null;
+    drawRoll(canvas, song, v, t, audible, range ? { ...range, on: loopToggle.checked } : markA !== null ? { start: markA, end: markA, on: false } : null);
     if (song) {
       timeText.textContent = `${formatTime(Math.min(t, song.duration), 1)} / ${formatTime(song.duration, 1)}`;
       if (!seeking) {
@@ -296,24 +371,32 @@ function initPlayer(root) {
     if (!playing) return;
     const now = songTime();
     const ahead = document.hidden ? HIDDEN_LOOKAHEAD_SECONDS : LOOKAHEAD_SECONDS;
-    const { due, next } = notesInWindow(song.notes, nextIndex, now + ahead);
+    const range = activeLoop();
+    if (range && now >= range.end) {
+      // Back to the loop start; notes past the loop end were never scheduled.
+      synth.stopRun();
+      startRun(range.start);
+      return;
+    }
+    const { due, next } = notesInWindow(song.notes, nextIndex, now + ahead * rate);
     nextIndex = next;
-    const toContext = (t) => anchor.context + (t - anchor.song);
     for (const n of due) {
       if (!audible(n.channel)) continue;
-      const end = toContext(n.end);
+      if (range && n.start >= range.end) continue;
+      const end = toContext(range ? Math.min(n.end, range.end) : n.end);
       if (end <= audio.currentTime) continue;
-      synth.play(n, Math.max(audio.currentTime, toContext(n.start)), end);
+      playNote(n, Math.max(audio.currentTime, toContext(n.start)), end);
     }
-    if (now >= song.duration + 0.3) finish();
+    if (!range && now >= song.duration + 0.3) finish();
   }
 
   function startRun(from) {
     synth.startRun();
     anchor = { song: from, context: audio.currentTime + 0.06 };
     nextIndex = lowerBoundByStart(song.notes, from);
+    const range = activeLoop();
     for (const n of sustainedAt(song.notes, from, song.maxNoteDuration)) {
-      if (audible(n.channel) && n.channel !== 9) synth.play(n, anchor.context, anchor.context + (n.end - from));
+      if (audible(n.channel) && n.channel !== 9) playNote(n, anchor.context, toContext(range ? Math.min(n.end, range.end) : n.end));
     }
     schedule();
   }
@@ -332,6 +415,8 @@ function initPlayer(root) {
       return;
     }
     if (position >= song.duration) position = 0;
+    const range = activeLoop();
+    if (range && (position < range.start || position >= range.end)) position = range.start;
     playing = true;
     startRun(position);
     clearInterval(timer);
@@ -385,6 +470,36 @@ function initPlayer(root) {
     const v = view();
     const visible = visibleSeconds(v);
     if (target < scroll || target > scroll + visible) scroll = clampScroll(target - visible * 0.1, visible, song.duration);
+    redraw();
+  }
+
+  /** Applies a new speed or transposition without a gap in the music. */
+  function restartAtCurrent() {
+    if (!playing) return;
+    const t = songTime();
+    synth.stopRun();
+    startRun(t);
+  }
+
+  function describeLoop() {
+    if (!song) return;
+    const range = loopRange(markA, markB, song.duration);
+    const fmt = (t) => `${formatTime(t, 1)}${song.bars.length ? ` (bar ${barAt(song.bars, t)})` : ''}`;
+    // A loop end on a bar line closes the bar before it.
+    const fmtEnd = (t) => `${formatTime(t, 1)}${song.bars.length ? ` (end of bar ${barAt(song.bars, Math.max(0, t - 1e-3))})` : ''}`;
+    if (range) loopStatus.textContent = `Loop ${loopToggle.checked ? 'on' : 'off'}: ${fmt(range.start)} to ${fmtEnd(range.end)}.`;
+    else if (markA !== null) loopStatus.textContent = `Loop start set at ${fmt(markA)}. Now set the loop end.`;
+    else loopStatus.textContent = 'No loop set. Move to where the passage starts and choose Set loop start.';
+    loopToggle.disabled = !range;
+  }
+  function setMark(which) {
+    if (!song) return;
+    const t = Math.min(songTime(), song.duration);
+    const snap = snapToggle.checked && song.bars.length;
+    if (which === 'a') markA = snap ? snapToBar(song.bars, t, 'down', song.duration) : t;
+    else markB = snap ? snapToBar(song.bars, t, 'up', song.duration) : t;
+    if (markA !== null && markB !== null && loopRange(markA, markB, song.duration)) loopToggle.checked = true;
+    describeLoop();
     redraw();
   }
 
@@ -452,12 +567,17 @@ function initPlayer(root) {
     muted.clear();
     soloed.clear();
     fileName = name;
+    fileBytes = bytes;
     source = from;
+    markA = null;
+    markB = null;
+    loopToggle.checked = false;
+    describeLoop();
     counted = false;
     track('midi-player', 'load', from);
     wavStatus.textContent = '';
     // The analyzer can open this site's test files directly; other files have to be chosen there again.
-    const example = exampleName(name);
+    const example = from === 'example' ? exampleName(name) : null;
     analyzeLink.href = example && example !== 'sample-song.mid' ? `/tools/midi-file-analyzer/?example=${example}` : '/tools/midi-file-analyzer/';
     position = 0;
     scroll = 0;
@@ -486,9 +606,9 @@ function initPlayer(root) {
   bindFilePicker({
     input: $('mp-file'),
     zone: $('mp-drop'),
-    onFile: async (file) => {
+    onFile: async (file, meta) => {
       try {
-        await load(await readMidiFile(file), file.name);
+        await load(await readMidiFile(file), file.name, meta?.source ?? 'file');
       } catch (error) {
         status.textContent = '';
         const p = document.createElement('p');
@@ -536,6 +656,22 @@ function initPlayer(root) {
         alert.replaceChildren(p);
       });
   }
+  speedSelect.addEventListener('change', () => {
+    rate = Number(speedSelect.value) || 1;
+    restartAtCurrent();
+    const single = song?.tempos.length === 1 ? ` (about ${Math.round(song.tempos[0].bpm * rate)} BPM)` : '';
+    status.textContent = `Speed ${Math.round(rate * 100)}%${single}.`;
+  });
+  transposeSelect.addEventListener('change', () => {
+    transpose = Number(transposeSelect.value) || 0;
+    restartAtCurrent();
+    status.textContent = transpose ? `Transposed ${transpose > 0 ? 'up' : 'down'} ${Math.abs(transpose)} semitone${Math.abs(transpose) === 1 ? '' : 's'} (drums unchanged).` : 'Original key.';
+  });
+  $('mp-loop-a').addEventListener('click', () => setMark('a'));
+  $('mp-loop-b').addEventListener('click', () => setMark('b'));
+  $('mp-loop-clear').addEventListener('click', () => { markA = null; markB = null; loopToggle.checked = false; describeLoop(); redraw(); });
+  loopToggle.addEventListener('change', () => { describeLoop(); restartAtCurrent(); redraw(); });
+  $('mp-hub').append(toolLinks('/tools/midi-player/', () => (fileBytes ? { bytes: fileBytes, name: fileName } : null), { exclude: ['/tools/midi-to-wav/'] }));
   playButton.addEventListener('click', () => (playing ? pause() : play()));
   stopButton.addEventListener('click', stop);
   seek.addEventListener('pointerdown', () => (seeking = true));

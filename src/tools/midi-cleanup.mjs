@@ -4,6 +4,7 @@ import { errorMessage } from './midi-file-analyzer.mjs';
 import { GM_PROGRAMS } from '../lib/smf.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
+import { addPlayResultLink } from './handoff.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('mcl');
@@ -87,5 +88,6 @@ if (root) {
     download(result.bytes, rename(loaded.name, '-clean.mid'), 'audio/midi');
     track('midi-cleanup', 'download', loaded.source);
   });
+  addPlayResultLink($('mcl-download'), () => (result ? { bytes: result.bytes, name: rename(loaded.name, '-clean.mid') } : null));
   syncFields();
 }

@@ -89,3 +89,6 @@
   #mxv-parts-wrap td::before { content: attr(data-label); font-weight: 700; color: var(--ink); }
   #mxv-parts-wrap caption { display: block; }
 }
+
+/* "Play the result in the MIDI player" link added next to the download button (handoff.mjs). */
+.handoff-play { display: inline-flex; align-items: center; min-height: 44px; margin-left: 0.75rem; }

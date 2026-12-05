@@ -2,6 +2,7 @@ import { convertMusicXml, readMusicXmlBytes } from './musicxml-to-midi-core.mjs'
 import { parseSmf, summarize, GM_PROGRAMS } from '../lib/smf.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
+import { addPlayResultLink } from './handoff.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('x2m');
@@ -48,4 +49,5 @@ if (root) {
   });
   $('x2m-repeats').addEventListener('change', run);
   $('x2m-download').addEventListener('click', () => { if (result) { download(result.bytes, rename(loaded.name, '.mid'), 'audio/midi'); track('musicxml-to-midi', 'download', loaded.source); } });
+  addPlayResultLink($('x2m-download'), () => (result ? { bytes: result.bytes, name: rename(loaded.name, '.mid') } : null));
 }

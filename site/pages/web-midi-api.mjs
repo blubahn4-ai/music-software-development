@@ -130,7 +130,7 @@ ${code(SYSEX)}
 <p><label><input type="checkbox" id="midi-hide-clock" checked> Hide clock (F8) and active sensing (FE)</label></p>
 <div class="actions"><button type="button" id="midi-test">Send middle C</button><button type="button" id="midi-panic">All notes off</button><button type="button" id="midi-clear">Clear log</button></div>
 </div>
-<pre tabindex="0" aria-label="MIDI message log"><code id="midi-log"></code></pre>
+<pre tabindex="0" role="log" aria-label="MIDI message log"><code id="midi-log"></code></pre>
 </section>
 <p>The monitor runs entirely in your browser and sends nothing unless you press a send button. Each line shows the arrival time, the input, the raw bytes in hex and the decoded message. If it reports that Web MIDI is unavailable or blocked, the <a href="/midi-troubleshooting/#web-midi">Web MIDI section of the troubleshooting guide</a> explains why.</p>
 

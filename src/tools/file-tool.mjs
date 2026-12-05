@@ -1,4 +1,5 @@
 // Shared browser helpers for the file converters: choosing or dropping a file, loading samples, downloading results.
+import { takeFile } from './handoff.mjs';
 
 /** Wires a file input and a drop zone. onFile receives { name, bytes }. */
 export function fileSource({ input, drop, onFile }) {
@@ -7,6 +8,9 @@ export function fileSource({ input, drop, onFile }) {
   for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('cv-over'); });
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('cv-over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); const file = e.dataTransfer?.files?.[0]; if (file) read(file); });
+  // A file passed from another tool on this site (see handoff.mjs) opens straight away.
+  const handed = takeFile();
+  if (handed) setTimeout(() => onFile({ name: handed.name, bytes: handed.bytes, source: 'handoff' }), 0);
 }
 
 /** Fetches a file from this site (the generated samples under /downloads/). */
