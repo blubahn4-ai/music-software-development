@@ -1,5 +1,6 @@
 // Browser UI for /tools/midi-transposer/. All work happens locally; files are never uploaded.
 import { rangeText, transposeSmf, transposedFileName } from './transpose-core.mjs';
+import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fileInput = $('xp-file');
@@ -89,6 +90,7 @@ async function load(file) {
   status.textContent = `Reading ${file.name}…`;
   loaded = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
   update();
+  track('midi-transposer', result ? 'load' : 'error', 'file');
 }
 
 fileInput.addEventListener('change', () => load(fileInput.files[0]));
@@ -128,6 +130,7 @@ downloadButton.addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   status.textContent = `Saved ${name} (${result.bytes.length.toLocaleString('en')} bytes).`;
+  track('midi-transposer', 'download', 'file');
 });
 
 update();

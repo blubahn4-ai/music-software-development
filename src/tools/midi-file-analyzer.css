@@ -41,3 +41,9 @@
   .mfa-summary dd { margin-bottom: .6rem; }
   .mfa-filters > div, .mfa-filters select, .mfa-filters button { width: 100%; }
 }
+.mfa-paste { margin-top: .6rem; width: 100%; }
+.mfa-paste summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.mfa-paste label { display: block; font-weight: 400; margin: .4rem 0; }
+.mfa-paste textarea { width: 100%; font-family: var(--mono-font, ui-monospace, monospace); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: .45rem; padding: .5rem; }
+.mfa-paste button { margin-top: .5rem; }
+.mfa-stuck li { margin: .2rem 0; }

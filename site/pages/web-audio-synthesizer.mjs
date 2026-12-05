@@ -62,5 +62,5 @@ for (const input of access.inputs.values()) input.onmidimessage = (e) =&gt; hand
 <li><strong>Richer sound</strong>: detune two oscillators a few cents apart, or modulate the filter cutoff with its own envelope.</li>
 <li><strong>Heavier DSP</strong>: custom oscillators or effects belong in an <code>AudioWorklet</code>, which runs your code on the audio thread.</li>
 </ul>
-<p>The module is <a href="/assets/examples/poly-synth.mjs">poly-synth.mjs</a> (MIT). Its voice pool, envelopes and MIDI routing are covered by automated tests that run against a recorded fake <code>AudioContext</code>.</p>`,
+<p>The module is <a href="/assets/examples/poly-synth.mjs">poly-synth.mjs</a>. Its voice pool, envelopes and MIDI routing are covered by automated tests that run against a recorded fake <code>AudioContext</code>.</p>`,
 };

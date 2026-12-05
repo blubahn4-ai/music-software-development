@@ -49,6 +49,9 @@ async function check() {
     const location = res.headers.get('location') ?? '';
     ok(`${from} redirects permanently to ${to}`, res.status === 301 && new URL(location, base).pathname === to, `HTTP ${res.status} → ${location}`);
   }
+  // Usage counting is optional infrastructure: report its state without failing the release.
+  const usage = await get(base + '/api/usage');
+  console.log(usage.status === 204 ? 'INFO  usage counting: active (D1 bound)' : `INFO  usage counting: not storing yet (HTTP ${usage.status}; bind a D1 database as USAGE_DB, see docs/USAGE-COUNTING.md)`);
   const missingPage = await get(base + '/this-page-does-not-exist-msd/');
   ok('unknown path returns 404', missingPage.status === 404, `HTTP ${missingPage.status}`);
 

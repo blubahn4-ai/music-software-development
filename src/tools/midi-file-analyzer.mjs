@@ -4,6 +4,7 @@ import {
   GM_PROGRAMS, SmfError, channelBytes, metaBytes, noteName, parseSmf, summarize, tempoMap, tempoMeta,
   textMeta, timeSignatureMeta, writeSmf,
 } from '../lib/smf.mjs';
+import { track } from '../usage.mjs';
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const PAGE_SIZE = 500;
@@ -464,6 +465,25 @@ export function stuckNoteReport(smf) {
   return { missing, repeated, pedal: pedalDown, ok: !missing.length && !repeated.length && !pedalDown.length };
 }
 
+/**
+ * Bytes from pasted text: hex ("4D 54 68 64 …", "0x4d,0x54", "4d546864…") or Base64 (with or without a
+ * "data:audio/midi;base64," prefix). Returns a Uint8Array, or throws an Error saying what was wrong.
+ */
+export function parsePastedBytes(text) {
+  const t = String(text ?? '').trim();
+  if (!t) throw new Error('Paste the bytes of a MIDI file first.');
+  const hexBody = t.replace(/0x/gi, '').replace(/[\s,;:]+/g, '');
+  if (/^[0-9a-f]+$/i.test(hexBody) && /^(?:0x)?[0-9a-f]{2}([\s,;:]|$)|^(4d546864|52494646)/i.test(t.replace(/^\s+/, ''))) {
+    if (hexBody.length % 2) throw new Error('The hex has an odd number of digits, so the last byte is incomplete.');
+    return Uint8Array.from(hexBody.match(/../g), (h) => parseInt(h, 16));
+  }
+  const b64 = t.replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(b64)) throw new Error('This is neither hex nor Base64.');
+  let binary;
+  try { binary = atob(b64.replace(/-/g, '+').replace(/_/g, '/')); } catch { throw new Error('This is neither hex nor valid Base64.'); }
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
 /** A deep-linked example name, or null. Only plain file names of this site's .mid test files are accepted. */
 export const exampleName = (value) => (typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,60}\.mid$/.test(value) ? value : null);
 
@@ -679,7 +699,7 @@ function initAnalyzer(root) {
     appendRows();
   }
 
-  async function load(bytes, fileName) {
+  async function load(bytes, fileName, from = 'file') {
     alert.replaceChildren();
     status.textContent = `Reading ${fileName}…`;
     await nextFrame();
@@ -693,12 +713,15 @@ function initAnalyzer(root) {
       renderTracks(analysis);
       results.hidden = false;
       applyFilters();
+      track('midi-file-analyzer', 'run', from);
+      current.source = from;
       status.textContent = `Analyzed ${fileName}: ${analysis.foundTracks} track(s), ${analysis.noteCount} notes, ${formatTime(analysis.durationSeconds)}.`;
     } catch (error) {
       current = null;
       results.hidden = true;
       status.textContent = '';
       alert.append(el('p', errorMessage(error)));
+      track('midi-file-analyzer', 'error', from);
     }
   }
 
@@ -714,7 +737,12 @@ function initAnalyzer(root) {
       }
     },
   });
-  $('mfa-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid'));
+  $('mfa-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid', 'sample'));
+  $('mfa-paste-parse').addEventListener('click', () => {
+    let bytes;
+    try { bytes = parsePastedBytes($('mfa-paste').value); } catch (error) { alert.replaceChildren(el('p', error.message)); return; }
+    load(bytes, 'pasted bytes', 'file');
+  });
 
   // Deep links from guides: ?example=<one of this site's /downloads/ test files>&events=<event filter>.
   const params = new URLSearchParams(location.search);
@@ -729,7 +757,7 @@ function initAnalyzer(root) {
         return res.arrayBuffer();
       })
       .then(async (buffer) => {
-        await load(new Uint8Array(buffer), example);
+        await load(new Uint8Array(buffer), example, 'example');
         if (!current) return;
         // Tempo and other meta events can sit in any track, so a filtered deep link shows all tracks.
         if (events) {
@@ -759,6 +787,7 @@ function initAnalyzer(root) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     status.textContent = 'JSON of the whole parse created on your device.';
+    track('midi-file-analyzer', 'download', current.source);
   });
   $('mfa-csv').addEventListener('click', () => {
     if (!current) return;
@@ -772,6 +801,7 @@ function initAnalyzer(root) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     status.textContent = `CSV with ${filtered.length.toLocaleString('en-US')} events created on your device.`;
+    track('midi-file-analyzer', 'download', current.source);
   });
 }
 

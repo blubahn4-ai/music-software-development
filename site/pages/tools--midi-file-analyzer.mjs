@@ -1,3 +1,20 @@
+import { parseSmf } from '../../src/lib/smf.mjs';
+import { toJson } from '../../src/tools/midi-file-analyzer.mjs';
+import downloads from '../downloads.mjs';
+
+// The JSON example below is produced at build time by the same parser, from the 42-byte test file.
+const tiny = downloads.find((d) => d.file === 'middle-c-one-beat.mid').bytes;
+const tinyHex = Array.from(tiny, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+const tinyJson = toJson(parseSmf(tiny), { fileName: 'middle-c-one-beat.mid' }).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const USAGE = `import { parseSmf, tempoMap, extractNotes } from './smf.mjs';
+
+const bytes = new Uint8Array(await (await fetch('song.mid')).arrayBuffer());
+const smf = parseSmf(bytes);            // throws SmfError with a byte offset if the file is broken
+console.log(smf.format, smf.division);  // 1 { type: 'ppq', ticksPerQuarter: 480 }
+for (const n of extractNotes(smf, tempoMap(smf))) {
+  console.log(n.channel + 1, n.pitch, n.start.toFixed(3), n.end.toFixed(3)); // seconds, tempo map applied
+}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 export default {
   path: '/tools/midi-file-analyzer/',
   kind: 'tool',
@@ -11,7 +28,7 @@ export default {
     name: 'MIDI file analyzer',
     summary: 'Inspect the tracks, channels, tempo changes and raw events of any Standard MIDI File, locally in your browser.',
   },
-  related: ['/midi-files/', '/midi-messages/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/'],
+  related: ['/midi-files/', '/midi-messages/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-compare/'],
   scripts: ['/assets/tools/midi-file-analyzer.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
   content: `<h1>MIDI file analyzer and parser</h1>
@@ -22,6 +39,11 @@ export default {
 <input id="mfa-file" type="file" accept=".mid,.midi,.rmi,.kar,audio/midi,audio/x-midi">
 <p>You can also drag a file onto this box.</p>
 <button type="button" id="mfa-sample">Load a sample file</button>
+<details class="mfa-paste"><summary>Or paste the bytes (hex or Base64)</summary>
+<label for="mfa-paste">MIDI file bytes as hex (<code>4D 54 68 64 …</code>) or Base64 (<code>TVRoZ…</code>, with or without a <code>data:</code> prefix)</label>
+<textarea id="mfa-paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
+<button type="button" id="mfa-paste-parse">Parse the pasted bytes</button>
+</details>
 </div>
 <p id="mfa-status" class="mfa-status" role="status" aria-live="polite"></p>
 <div id="mfa-error" class="mfa-error" role="alert"></div>
@@ -96,9 +118,19 @@ export default {
 <li>the event body: two or one data bytes for channel messages, a type and length for meta events (<code>FF</code>), or a length and data for System Exclusive (<code>F0</code>, <code>F7</code>).</li>
 </ol>
 <p>It is strict where the format is strict and tolerant where real files are messy. A header whose track count disagrees with the chunks found, a track that ends without an End of Track event, bytes after End of Track and unknown chunk types produce warnings and the file still opens. A data byte above 127, an event cut off by the end of its track or a status byte that cannot start a message stop the parse with the exact byte offset, shown in decimal and hex. RIFF-wrapped <code>.rmi</code> files are unwrapped first.</p>
+<h2 id="paste">Parse MIDI bytes from text</h2>
+<p>If your MIDI data is in a log, a test, a database or a <code>data:</code> URL rather than a file, open <strong>Or paste the bytes</strong> above and paste it as hex (spaces, commas and <code>0x</code> prefixes are fine) or as Base64. The bytes are decoded in your browser and parsed exactly like a file. For example, this is the complete 42-byte <a href="/midi-test-files/#middle-c-one-beat">one-note test file</a>:</p>
+<pre><code>${tinyHex}</code></pre>
+<p>A single MIDI message rather than a file (such as <code>90 3C 64</code>) belongs in the <a href="/tools/midi-message-decoder/">MIDI message decoder</a> instead.</p>
 <h2 id="json">The JSON output</h2>
 <p>The JSON download is the parser’s own result: <code>format</code>, <code>trackCount</code>, <code>division</code> (either <code>ticksPerQuarter</code> or SMPTE frames and ticks per frame) and a <code>tracks</code> array. Each event has its absolute <code>tick</code>, <code>delta</code>, byte <code>offset</code>, <code>kind</code> (<code>channel</code>, <code>meta</code> or <code>sysex</code>) and decoded fields such as <code>note</code>, <code>velocity</code>, <code>controller</code>, <code>bend</code>, <code>bpm</code>, <code>text</code> or <code>key</code>. Channels are stored 0–15, exactly as in the file. Use it to compare against your own parser, or as test fixtures.</p>
-<p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>
+<p>For the one-note test file above, the parser’s complete JSON output is:</p>
+<pre><code>${tinyJson}</code></pre>
+<h2 id="in-code">Use the parser in your own code</h2>
+<p>The parser runs in browsers and in Node.js 18 or later with no dependencies. Download <a href="/assets/lib/smf.mjs">smf.mjs</a> next to your code and import it as an ES module:</p>
+<pre><code>${USAGE}</code></pre>
+<p>Besides <code>parseSmf</code>, the module exports <code>tempoMap</code> (ticks to seconds across tempo changes), <code>extractNotes</code> (Note On/Off pairs, with velocity-0 Note Ons counted as Note Offs), <code>summarize</code>, <code>writeSmf</code> and <code>rewriteSmf</code> for writing files back out, and <code>GM_PROGRAMS</code>. No licence is published for the site’s code yet; ask before reusing it in a product.</p>
+<p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>; to see what changed between two versions of a file, <a href="/tools/midi-compare/">compare them</a>.</p>
 <h2 id="stuck-notes">Finding stuck notes</h2>
 <p>A note that never stops has one of three causes, and the stuck-note check above tells them apart. A <strong>missing Note Off</strong> is a Note On whose matching release (a Note Off, or a Note On with velocity 0, on the same channel and key) never arrives. A <strong>repeated Note On</strong> starts a key that is already sounding on that channel; many synths treat the pair as one note, so the first release ends it early or the second never ends. A <strong>sustain pedal left down</strong> is a CC 64 value of 64 or more with no later release, which keeps every note on that channel ringing. Each finding lists the track, channel, note and tick, so you can find it in the event inspector. The <a href="/midi-troubleshooting/#stuck-notes">stuck notes section of the troubleshooting guide</a> covers live MIDI as well.</p>`,
 };

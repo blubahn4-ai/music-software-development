@@ -1,5 +1,6 @@
 // Browser UI for /tools/midi-chord-generator/. Everything runs locally.
 import { PRESETS, QUALITIES, QUALITY_ORDER, TONICS, VOICINGS, buildChord, chordsToMidi, diatonicQuality, frequency, makeKey, romanNumeral } from './chords-core.mjs';
+import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const form = $('cg-form');
@@ -213,6 +214,7 @@ async function play() {
     status.textContent = 'Audio is unavailable in this browser.';
     return;
   }
+  track('midi-chord-generator', 'play');
   const bpm = intIn(bpmInput, 20, 300, 96);
   const beats = intIn(beatsInput, 1, 16, 4);
   const level = (intIn(velocityInput, 1, 127, 90) / 127) * 0.5;
@@ -322,4 +324,5 @@ form.addEventListener('submit', (event) => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   status.textContent = `Saved ${name} (${rows.length} chord${rows.length === 1 ? '' : 's'}, ${bytes.length} bytes).`;
+  track('midi-chord-generator', 'download');
 });

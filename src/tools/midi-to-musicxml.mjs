@@ -1,5 +1,6 @@
 import { convertMidi } from './midi-to-musicxml-core.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
+import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('m2x');
@@ -15,6 +16,7 @@ if (root) {
       result = null;
       report.hidden = true;
       error.textContent = `Could not convert ${loaded.name}: ${e.message}`;
+      track('midi-to-musicxml', 'error', loaded.source);
       return;
     }
     facts($('m2x-facts'), [
@@ -33,6 +35,7 @@ if (root) {
     const lines = result.xml.replace(/></g, '>\n<').split('\n');
     $('m2x-preview').textContent = lines.slice(0, 80).join('\n') + (lines.length > 80 ? `\n… ${lines.length - 80} more lines in the download` : '');
     report.hidden = false;
+    track('midi-to-musicxml', 'run', loaded.source);
     $('m2x-status').textContent = `Converted ${loaded.name}: ${result.parts.length} part(s), ${result.measures} measure(s).`;
   }
   fileSource({ input: $('m2x-file'), drop: $('m2x-drop'), onFile: (f) => { loaded = f; run(); } });
@@ -40,5 +43,5 @@ if (root) {
     try { loaded = await fetchSample($('m2x-sample-file').value); run(); } catch (e) { error.textContent = e.message; }
   });
   for (const id of ['m2x-grid', 'm2x-split', 'm2x-drums']) $(id).addEventListener('change', run);
-  $('m2x-download').addEventListener('click', () => { if (result) download(result.xml, rename(loaded.name, '.musicxml'), 'application/vnd.recordare.musicxml+xml'); });
+  $('m2x-download').addEventListener('click', () => { if (result) { download(result.xml, rename(loaded.name, '.musicxml'), 'application/vnd.recordare.musicxml+xml'); track('midi-to-musicxml', 'download', loaded.source); } });
 }

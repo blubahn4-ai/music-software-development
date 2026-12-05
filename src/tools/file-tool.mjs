@@ -2,7 +2,7 @@
 
 /** Wires a file input and a drop zone. onFile receives { name, bytes }. */
 export function fileSource({ input, drop, onFile }) {
-  const read = async (file) => onFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+  const read = async (file) => onFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), source: 'file' });
   input.addEventListener('change', () => { if (input.files[0]) read(input.files[0]); });
   for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('cv-over'); });
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('cv-over'));
@@ -13,7 +13,7 @@ export function fileSource({ input, drop, onFile }) {
 export async function fetchSample(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`Could not load the sample (HTTP ${res.status}).`);
-  return { name: path.split('/').pop(), bytes: new Uint8Array(await res.arrayBuffer()) };
+  return { name: path.split('/').pop(), bytes: new Uint8Array(await res.arrayBuffer()), source: 'sample' };
 }
 
 /** Saves bytes or text as a file. */
