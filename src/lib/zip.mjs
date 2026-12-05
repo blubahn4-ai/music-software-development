@@ -51,3 +51,47 @@ export async function readZipEntry(input, entry, inflate = platformInflate) {
   if (entry.method === 8) return inflate(data);
   throw new ZipError(`Unsupported ZIP compression method ${entry.method} for ${entry.name}`);
 }
+
+// ---------------------------------------------------------------- writing
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+/** CRC-32 as used by ZIP. */
+export function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * A ZIP archive with stored (uncompressed) entries. `files` is [[name, string | Uint8Array]].
+ * MIDI and MusicXML compress little enough that storing keeps this small and dependency-free.
+ * The date is fixed (2026-12-04) so the same input always gives the same bytes.
+ */
+export function writeStoredZip(files) {
+  const enc = new TextEncoder();
+  const local = [];
+  const central = [];
+  let offset = 0;
+  const u16 = (v) => [v & 0xff, (v >> 8) & 0xff];
+  const u32 = (v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff];
+  for (const [name, content] of files) {
+    const data = typeof content === 'string' ? enc.encode(content) : content;
+    const nameBytes = enc.encode(name);
+    const crc = crc32(data);
+    const common = [...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(((2026 - 1980) << 9) | (12 << 5) | 4), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), ...u16(0)];
+    const header = [0x50, 0x4b, 0x03, 0x04, ...common, ...nameBytes];
+    central.push([0x50, 0x4b, 0x01, 0x02, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nameBytes]);
+    local.push(Uint8Array.from(header), data);
+    offset += header.length + data.length;
+  }
+  const dir = Uint8Array.from(central.flat());
+  const end = Uint8Array.from([0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length), ...u32(dir.length), ...u32(offset), ...u16(0)]);
+  const out = new Uint8Array(offset + dir.length + end.length);
+  let at = 0;
+  for (const part of [...local, dir, end]) { out.set(part, at); at += part.length; }
+  return out;
+}

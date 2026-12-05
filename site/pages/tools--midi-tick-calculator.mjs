@@ -11,7 +11,7 @@ export default {
   description: 'Convert MIDI ticks to milliseconds and back for any PPQ and tempo, find bar:beat:tick positions, decode SMF divisions and see note lengths in ticks.',
   updated: '2026-12-04',
   card: { rank: 15, name: 'MIDI tick calculator', summary: 'Ticks to milliseconds, bar:beat:tick, tempo in µs and note lengths for any PPQ.' },
-  related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/bpm-delay-calculator/', '/music-data-structures/'],
+  related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/bpm-delay-calculator/', '/music-data-structures/', '/tools/midi-tempo-changer/'],
   scripts: ['/assets/tools/midi-tick-calculator.mjs'],
   styles: ['/assets/tools/calculators.css'],
   content: `<h1>MIDI ticks to milliseconds calculator</h1>

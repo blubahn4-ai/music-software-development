@@ -14,7 +14,7 @@ export default {
   description: 'What MIDI file format 0, 1 and 2 mean, how to tell them apart from the header bytes, and a free converter between type 0 and type 1 that runs in your browser.',
   updated: '2026-12-04',
   card: { rank: 20, name: 'MIDI format 0/1 converter', summary: 'Convert MIDI files between type 0 (one track) and type 1 (one track per part), with the formats explained.' },
-  related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/midi-to-musicxml/', '/midi-test-files/', '/midi-troubleshooting/'],
+  related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/midi-to-musicxml/', '/midi-test-files/', '/midi-troubleshooting/', '/tools/midi-track-splitter/'],
   scripts: ['/assets/tools/midi-format-converter.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI type 0 vs type 1</h1>

@@ -53,3 +53,8 @@
   #mxc-rows td:last-child { min-width: 0; }
   #mxc-table caption { display: block; }
 }
+.cv-list { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .35rem; }
+.cv-list li { overflow-wrap: anywhere; }
+.cv-list li button { margin: 0 .4rem 0 0; }
+.cv fieldset { margin: 0; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .6rem; }
+.cv legend { padding: 0 .25rem; }

@@ -27,7 +27,7 @@ export default {
   description: 'Fix MIDI problems step by step: no sound, stuck notes, wrong octaves, latency, doubled notes, missing devices, Web MIDI errors and files importing at the wrong tempo.',
   updated: '2026-12-04',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
-  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/'],
+  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/tools/midi-tempo-changer/', '/tools/midi-player/'],
   content: `<h1>MIDI troubleshooting</h1>
 <p>MIDI faults are easiest to find when you look at the bytes rather than at the sound. Each section below goes from the symptom to the likely causes, how to check each one, and the fix. The checks use free tools on this site:</p>
 <ul>
@@ -80,7 +80,7 @@ ${issue('stuck-notes', 'Stuck notes (hanging notes)', {
 <li><strong>Duplicated Note Ons</strong> from a MIDI loop: two Ons and one Off leave one voice sounding on some synths.</li>
 <li><strong>Zero-length notes in a file.</strong> If the Off sorts before the On on the same tick, the note starts and never ends.</li>
 </ul>`,
-  check: `<ol>
+  check: `<p>For a MIDI file, open it in the <a href="/tools/midi-file-analyzer/#stuck-notes">MIDI file analyzer</a>: its stuck-note check lists every missing Note Off, repeated Note On and sustain pedal left down, with track, channel and tick.</p><ol>
 <li>In the <a href="/web-midi-api/#monitor">monitor</a>, play the stuck key and look for its Note Off. Check that the channel and note number match the Note On.</li>
 <li>Watch for <code>controlChange controller=64</code>. A value of 127 that never returns to 0 is a stuck pedal.</li>
 <li>For a file, inspect the events in the <a href="/tools/midi-file-analyzer/">analyzer</a> and look for a Note On without a later release of the same note on the same channel.</li>
@@ -197,9 +197,9 @@ ${issue('file-import', 'MIDI files that import incorrectly', {
 <figure><table><caption id="tempo-fix-cap">Wrong tempo after import: cause and fix</caption>
 <thead><tr><th scope="col">What you see</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead>
 <tbody>
-<tr><td>Whole file evenly too fast or too slow</td><td>The tempo map was not imported, so the project tempo was used</td><td>Re-import in Arrangement View and accept the tempo, or set the project tempo to the starting BPM from step 1</td></tr>
+<tr><td>Whole file evenly too fast or too slow</td><td>The tempo map was not imported, so the project tempo was used</td><td>Re-import in Arrangement View and accept the tempo, or set the project tempo to the starting BPM from step 1. For a DAW that ignores tempo maps, flatten the file to one tempo without moving any note using the <a href="/tools/midi-tempo-changer/">tempo changer’s “keep time” option</a></td></tr>
 <tr><td>Starts right, later changes missing</td><td>Only the first tempo was used, or the changes come after the last note</td><td>Re-import with the tempo option; make sure notes (or one long note) cover the whole tempo map</td></tr>
-<tr><td>Analyzer shows no tempo events</td><td>The exporter wrote none; 120 BPM is the default</td><td>Take the tempo from the source project and set it by hand</td></tr>
+<tr><td>Analyzer shows no tempo events</td><td>The exporter wrote none; 120 BPM is the default</td><td>Take the tempo from the source project and set it by hand, or write it into the file with the <a href="/tools/midi-tempo-changer/">MIDI tempo changer</a></td></tr>
 <tr><td>Tempo events are not in track 1</td><td>Non-standard format 1 file; some importers skip them</td><td>Convert the file to type 0 and back to type 1 with the <a href="/tools/midi-format-converter/">MIDI format converter</a>, which puts all tempo events in a conductor track</td></tr>
 <tr><td>Tempo events present but ignored everywhere</td><td>The header uses SMPTE division, where tempo does not affect timing</td><td>Check the Time division line in the analyzer; re-export with ticks per quarter note</td></tr>
 </tbody></table></figure>

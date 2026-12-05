@@ -430,6 +430,40 @@ export function toJson(smf, { fileName } = {}) {
   }, null, 1);
 }
 
+/**
+ * Stuck-note check. Separates the three usual causes of notes that hang:
+ *   missing  – a Note On whose Note Off never arrives (velocity 0 counts as Note Off);
+ *   repeated – a Note On for a key that is already sounding on that channel, which many synths treat as one note;
+ *   pedal    – sustain (CC 64) still down (value 64 or more) at the end of the file.
+ * Each entry has track (1-based), channel (1-based), note, tick. Events are read in time order across all tracks.
+ */
+export function stuckNoteReport(smf) {
+  const events = smf.tracks
+    .flatMap((t, track) => t.events.filter((e) => e.kind === 'channel').map((e, i) => ({ e, track, i })))
+    .sort((a, b) => a.e.tick - b.e.tick || a.track - b.track || a.i - b.i);
+  const open = new Map();
+  const pedal = new Map();
+  const missing = [];
+  const repeated = [];
+  for (const { e, track } of events) {
+    const key = e.channel * 128 + e.note;
+    if (e.type === 'noteOn' && e.velocity > 0) {
+      const list = open.get(key) ?? [];
+      if (list.length) repeated.push({ track: track + 1, channel: e.channel + 1, note: e.note, tick: e.tick });
+      list.push({ track, tick: e.tick });
+      open.set(key, list);
+    } else if (e.type === 'noteOn' || e.type === 'noteOff') {
+      open.get(key)?.shift();
+    } else if (e.type === 'controlChange' && e.controller === 64) {
+      pedal.set(e.channel, { down: e.value >= 64, tick: e.tick, track });
+    }
+  }
+  for (const [key, list] of open) for (const o of list) missing.push({ track: o.track + 1, channel: (key >> 7) + 1, note: key & 127, tick: o.tick });
+  const pedalDown = [...pedal.entries()].filter(([, p]) => p.down).map(([channel, p]) => ({ track: p.track + 1, channel: channel + 1, tick: p.tick }));
+  missing.sort((a, b) => a.tick - b.tick);
+  return { missing, repeated, pedal: pedalDown, ok: !missing.length && !repeated.length && !pedalDown.length };
+}
+
 /** A deep-linked example name, or null. Only plain file names of this site's .mid test files are accepted. */
 export const exampleName = (value) => (typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,60}\.mid$/.test(value) ? value : null);
 
@@ -561,6 +595,20 @@ function initAnalyzer(root) {
       item('Unknown chunks', a.unknownChunks.map((c) => `"${c.id}" at byte ${c.offset} (${hex(c.offset)}), ${c.length} bytes (skipped)`));
   }
 
+  function renderStuck(smf) {
+    const r = stuckNoteReport(smf);
+    const list = $('mfa-stuck');
+    const where = (f) => `track ${f.track}, channel ${f.channel}, tick ${f.tick}`;
+    const items = [
+      ...r.missing.slice(0, 20).map((f) => `Missing Note Off: ${noteName(f.note)} (${f.note}) started at ${where(f)} never ends.`),
+      ...r.repeated.slice(0, 20).map((f) => `Repeated Note On: ${noteName(f.note)} (${f.note}) starts again at ${where(f)} while it is still sounding.`),
+      ...r.pedal.map((f) => `Sustain pedal left down: CC 64 on channel ${f.channel} is pressed at tick ${f.tick} (track ${f.track}) and never released.`),
+    ];
+    const hidden = r.missing.length + r.repeated.length - Math.min(20, r.missing.length) - Math.min(20, r.repeated.length);
+    if (hidden > 0) items.push(`…and ${hidden} more; use the event inspector to see them all.`);
+    list.replaceChildren(...(items.length ? items : ['No stuck notes: every Note On has a release, no key is started twice, and no sustain pedal is left down.']).map((t) => el('li', t)));
+  }
+
   function renderChunks(bytes, smf) {
     const layout = chunkLayout(bytes, smf);
     fillTable($('mfa-chunks').tBodies[0], layout.rows.map((r) => [r.id, `${r.offset} (${hex(r.offset)})`, `${formatBytes(8 + r.length)} (8 + ${r.length.toLocaleString('en-US')})`, r.contents]));
@@ -641,6 +689,7 @@ function initAnalyzer(root) {
       current = { smf, analysis, fileName };
       renderSummary(fileName, bytes.length, analysis);
       renderChunks(bytes, smf);
+      renderStuck(smf);
       renderTracks(analysis);
       results.hidden = false;
       applyFilters();
