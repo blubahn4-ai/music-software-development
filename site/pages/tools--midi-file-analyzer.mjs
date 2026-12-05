@@ -5,7 +5,7 @@ export default {
   title: 'Online MIDI parser and MIDI file analyzer',
   description:
     'Parse a .mid file online: format, chunks, tracks, channels, tempo map and every event with byte offsets. Export JSON or CSV. Runs in your browser; nothing is uploaded.',
-  updated: '2026-12-04',
+  updated: '2026-12-05',
   card: {
     rank: 3,
     name: 'MIDI file analyzer',
@@ -34,6 +34,8 @@ export default {
 <div class="scroll-x" role="region" aria-label="Chunks table" tabindex="0">
 <table id="mfa-chunks"><thead><tr><th scope="col">Chunk</th><th scope="col">Byte offset</th><th scope="col">Size</th><th scope="col">Contents</th></tr></thead><tbody></tbody></table>
 </div>
+<h2 id="stuck">Stuck-note check</h2>
+<ul id="mfa-stuck" class="mfa-stuck"></ul>
 <h2>Tracks</h2>
 <div class="scroll-x" role="region" aria-label="Tracks table" tabindex="0">
 <table id="mfa-tracks"><thead><tr><th scope="col">Track</th><th scope="col">Name</th><th scope="col">Events</th><th scope="col">Notes</th><th scope="col">Channels</th><th scope="col">Programs (as stored, 0–127)</th><th scope="col">Bytes</th></tr></thead><tbody></tbody></table>
@@ -96,5 +98,7 @@ export default {
 <p>It is strict where the format is strict and tolerant where real files are messy. A header whose track count disagrees with the chunks found, a track that ends without an End of Track event, bytes after End of Track and unknown chunk types produce warnings and the file still opens. A data byte above 127, an event cut off by the end of its track or a status byte that cannot start a message stop the parse with the exact byte offset, shown in decimal and hex. RIFF-wrapped <code>.rmi</code> files are unwrapped first.</p>
 <h2 id="json">The JSON output</h2>
 <p>The JSON download is the parser’s own result: <code>format</code>, <code>trackCount</code>, <code>division</code> (either <code>ticksPerQuarter</code> or SMPTE frames and ticks per frame) and a <code>tracks</code> array. Each event has its absolute <code>tick</code>, <code>delta</code>, byte <code>offset</code>, <code>kind</code> (<code>channel</code>, <code>meta</code> or <code>sysex</code>) and decoded fields such as <code>note</code>, <code>velocity</code>, <code>controller</code>, <code>bend</code>, <code>bpm</code>, <code>text</code> or <code>key</code>. Channels are stored 0–15, exactly as in the file. Use it to compare against your own parser, or as test fixtures.</p>
-<p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>`,
+<p>The parser is one dependency-free module, <a href="/assets/lib/smf.mjs">smf.mjs</a>, tested against the <a href="/midi-test-files/">MIDI test files</a>, which cover running status, zero-velocity note-offs, tempo changes, SMPTE timing, SysEx and long delta times. Writing your own? The <a href="/midi-files/">Standard MIDI File guide</a> walks through the same code. To turn a parsed file into sheet music, try the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>
+<h2 id="stuck-notes">Finding stuck notes</h2>
+<p>A note that never stops has one of three causes, and the stuck-note check above tells them apart. A <strong>missing Note Off</strong> is a Note On whose matching release (a Note Off, or a Note On with velocity 0, on the same channel and key) never arrives. A <strong>repeated Note On</strong> starts a key that is already sounding on that channel; many synths treat the pair as one note, so the first release ends it early or the second never ends. A <strong>sustain pedal left down</strong> is a CC 64 value of 64 or more with no later release, which keeps every note on that channel ringing. Each finding lists the track, channel, note and tick, so you can find it in the event inspector. The <a href="/midi-troubleshooting/#stuck-notes">stuck notes section of the troubleshooting guide</a> covers live MIDI as well.</p>`,
 };

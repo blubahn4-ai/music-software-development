@@ -1,5 +1,20 @@
 import { code, snippet } from '../../src/examples/source.mjs';
 import { C_VLQ, PY_WRITE_MIDI } from '../../src/examples/other-languages.mjs';
+import { parseSmf } from '../../src/lib/smf.mjs';
+import { convertFormat } from '../../src/tools/midi-format-core.mjs';
+import downloads from '../downloads.mjs';
+
+// The format 0 vs 1 comparison is computed from the real test file and the real converter at build time.
+const zero = downloads.find((d) => d.file === 'format-0-three-channels.mid').bytes;
+const one = convertFormat(zero, 1).bytes;
+const hex = (b, n = 14) => Array.from(b.slice(0, n), (x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+const trackRows = (bytes) => parseSmf(bytes).tracks.map((t, i) => {
+  const name = t.events.find((e) => e.metaType === 0x03)?.text ?? '';
+  const channels = [...new Set(t.events.filter((e) => e.kind === 'channel').map((e) => e.channel + 1))];
+  const notes = t.events.filter((e) => e.type === 'noteOn' && e.velocity > 0).length;
+  const tempo = t.events.some((e) => e.metaType === 0x51);
+  return `<tr><td>${i + 1}</td><td>${name}</td><td>${channels.join(', ') || '—'}</td><td>${notes}</td><td>${tempo ? 'yes' : 'no'}</td></tr>`;
+}).join('');
 
 export default {
   path: '/midi-files/',
@@ -7,9 +22,9 @@ export default {
   order: 20,
   title: 'Standard MIDI File format: read and write',
   description: 'The Standard MIDI File format byte by byte: MThd/MTrk chunks, formats 0–2, PPQ and SMPTE division, VLQ delta times, meta events, and a tested reader/writer.',
-  updated: '2026-12-02',
+  updated: '2026-12-05',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
-  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/'],
+  related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/'],
   content: `<h1>Standard MIDI File format</h1>
 <p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
@@ -45,6 +60,22 @@ export default {
 <tr><td>2</td><td>1 or more, independent</td><td>Each track is a separate sequence with its own timing</td><td>Rare; pattern collections</td></tr>
 </tbody></table></figure>
 <p>Format 1 matters for imports. Many DAWs map each track to a DAW track. A format 0 file arrives as a single track containing several channels, and some importers offer to split it by channel. See <a href="/midi-troubleshooting/#file-import">files that import incorrectly</a>. To change a file between format 0 and format 1, use the <a href="/tools/midi-format-converter/">MIDI type 0 and type 1 converter</a>; to turn a file into sheet music, the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</p>
+
+<h3 id="format-0-vs-1">MIDI format 0 vs format 1: the same song both ways</h3>
+<p>The <a href="/midi-test-files/#format-0-three-channels">format 0 test file</a> holds two bars of piano, bass and drums in one track. Converting it to format 1 with the converter on this site gives a conductor track plus one track per channel. Both files play identically: the notes, channels and tempo are the same; only the layout differs.</p>
+<figure><table>
+<caption>format-0-three-channels.mid (format 0, ${zero.length} bytes)</caption>
+<thead><tr><th>Track</th><th>Name</th><th>Channels</th><th>Notes</th><th>Tempo events</th></tr></thead>
+<tbody>${trackRows(zero)}</tbody></table></figure>
+<figure><table>
+<caption>The same song converted to format 1 (${one.length} bytes)</caption>
+<thead><tr><th>Track</th><th>Name</th><th>Channels</th><th>Notes</th><th>Tempo events</th></tr></thead>
+<tbody>${trackRows(one)}</tbody></table></figure>
+<p>The headers differ in two fields, the format and the track count:</p>
+<pre><code>          MThd        length 6    format tracks division
+format 0: ${hex(zero, 4)} ${hex(zero.slice(4), 4)} ${hex(zero.slice(8), 2)}  ${hex(zero.slice(10), 2)}  ${hex(zero.slice(12), 2)}
+format 1: ${hex(one, 4)} ${hex(one.slice(4), 4)} ${hex(one.slice(8), 2)}  ${hex(one.slice(10), 2)}  ${hex(one.slice(12), 2)}</code></pre>
+<p>Here the format 1 file is ${Math.round((one.length / zero.length - 1) * 100)}% larger (${one.length} bytes instead of ${zero.length}), because every track has its own chunk header, name and End of Track event, and running status starts over in each track. Choose format 0 for hardware players and karaoke machines that only read type 0, and format 1 for DAWs and editors, which give each track its own lane. <a href="/tools/midi-player/?example=format-0-three-channels.mid">Play the format 0 file</a>, <a href="/tools/midi-file-analyzer/?example=format-0-three-channels.mid">open it in the analyzer</a>, or split it into separate files with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</p>
 
 <h2 id="division">Division: PPQ or SMPTE</h2>
 <p>If bit 15 of the division word is 0, the remaining 15 bits are <strong>ticks per quarter note</strong> (PPQ, also called TPQN). Common values are 96, 192, 480 and 960. Real time then depends on the tempo map: <code>seconds = ticks × microsecondsPerQuarter / PPQ / 1,000,000</code>, summed segment by segment across tempo changes. The <a href="/music-data-structures/#tempo-map">tempo map function</a> does exactly that, and the <a href="/tools/midi-tick-calculator/">MIDI tick calculator</a> converts single values.</p>

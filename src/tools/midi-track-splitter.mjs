@@ -1,0 +1,45 @@
+import { splitMidi } from './split-core.mjs';
+import { parseSmf } from '../lib/smf.mjs';
+import { errorMessage } from './midi-file-analyzer.mjs';
+import { fileSource, fetchSample, download, rename } from './file-tool.mjs';
+
+const $ = (id) => document.getElementById(id);
+const root = $('spl');
+if (root) {
+  let loaded = null, result = null;
+  const error = $('spl-error'), status = $('spl-status'), list = $('spl-parts');
+  function run() {
+    if (!loaded) return;
+    error.textContent = '';
+    try {
+      result = splitMidi(loaded.bytes, { by: $('spl-by').value, baseName: loaded.name });
+    } catch (e) {
+      result = null;
+      $('spl-report').hidden = true;
+      error.textContent = `${loaded.name}: ${errorMessage(e)}`;
+      status.textContent = '';
+      return;
+    }
+    list.replaceChildren(...result.parts.map((p) => {
+      const li = document.createElement('li');
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Download' });
+      button.addEventListener('click', () => download(p.bytes, p.file, 'audio/midi'));
+      const text = document.createElement('span');
+      text.textContent = `${p.label}: ${p.notes} notes${p.by === 'track' && p.channels.length ? ` on channel ${p.channels.map((c) => c + 1).join(', ')}` : ''} — ${p.file}`;
+      li.append(button, ' ', text);
+      return li;
+    }));
+    $('spl-report').hidden = false;
+    status.textContent = `${loaded.name}: ${result.parts.length} part(s). Each file keeps the song's tempo map and time signatures.`;
+  }
+  // A format 0 file has a single track, so splitting by channel is the only useful choice.
+  const use = (f) => {
+    loaded = f;
+    try { if (parseSmf(f.bytes).format === 0) $('spl-by').value = 'channel'; } catch { /* run() reports the error */ }
+    run();
+  };
+  fileSource({ input: $('spl-file'), drop: $('spl-drop'), onFile: use });
+  $('spl-sample').addEventListener('click', async () => { try { use(await fetchSample($('spl-sample-file').value)); } catch (e) { error.textContent = e.message; } });
+  $('spl-by').addEventListener('change', run);
+  $('spl-zip').addEventListener('click', () => { if (result) download(result.zip, rename(loaded.name, '-parts.zip'), 'application/zip'); });
+}

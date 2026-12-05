@@ -57,3 +57,5 @@
 @media (max-width: 650px) {
   #mp-roll { height: 280px; }
 }
+.mp-export { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; margin-top: .9rem; }
+.mp-export button { margin: 0; }

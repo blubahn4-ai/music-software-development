@@ -1,5 +1,6 @@
 // MusicXML sample files for /musicxml-basics/ and the converters. Written by hand so each one shows one idea,
 // served from /downloads/<file>. test/musicxml.test.mjs converts every file and checks the facts in `expect`.
+import { writeStoredZip } from '../src/lib/zip.mjs';
 
 const HEAD = (title) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
@@ -193,27 +194,8 @@ const percussion = `${HEAD('Drum beat with unpitched notes')}
 `;
 
 // ---------------------------------------------------------------- compressed .mxl (a ZIP with META-INF/container.xml)
-const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc32 = (bytes) => { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-/** A ZIP archive with stored (uncompressed) entries, which every MusicXML reader accepts. */
-export function storedZip(files) {
-  const enc = new TextEncoder();
-  const local = [], central = [];
-  let offset = 0;
-  const u16 = (v) => [v & 0xff, (v >> 8) & 0xff];
-  const u32 = (v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff];
-  for (const [name, text] of files) {
-    const data = enc.encode(text), nameBytes = enc.encode(name), crc = crc32(data);
-    // version 20, flags 0, method 0 (stored), fixed DOS date 2026-12-04 00:00
-    const common = [...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(((2026 - 1980) << 9) | (12 << 5) | 4), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), ...u16(0)];
-    const header = [0x50, 0x4b, 0x03, 0x04, ...common, ...nameBytes];
-    central.push([0x50, 0x4b, 0x01, 0x02, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nameBytes]);
-    local.push(...header, ...data);
-    offset += header.length + data.length;
-  }
-  const dir = central.flat();
-  return Uint8Array.from([...local, ...dir, 0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length), ...u32(dir.length), ...u32(offset), ...u16(0)]);
-}
+/** Kept for existing imports: a ZIP archive with stored (uncompressed) entries. */
+export const storedZip = writeStoredZip;
 const CONTAINER = `<?xml version="1.0" encoding="UTF-8"?>
 <container><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>
 `;
