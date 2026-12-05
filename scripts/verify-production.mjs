@@ -2,7 +2,9 @@
 //   node scripts/verify-production.mjs                 check https://music-software-development.com once
 //   node scripts/verify-production.mjs --wait 120      retry for up to 120 s while a new deployment propagates
 //   node scripts/verify-production.mjs --origin URL    check another origin (for example a pages.dev preview; canonical checks still expect production)
-// GET requests only. Exit code 1 if any check fails.
+//   node scripts/verify-production.mjs --deployment-url URL   also check that this deployment's own pages.dev address is noindex
+// GET requests only, except one synthetic usage beacon (X-Usage-Test: 1, stored apart from real counts) when
+// usage storage is bound. Exit code 1 if any check fails.
 import { pathToFileURL } from 'node:url';
 import { REDIRECTS, loadPages, origin as PRODUCTION } from '../build.mjs';
 
@@ -10,6 +12,7 @@ const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const base = arg('--origin', PRODUCTION).replace(/\/$/, '');
 const waitSeconds = Number(arg('--wait', '0'));
+const deploymentUrl = arg('--deployment-url', '').replace(/\/$/, '');
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY ?? '2aca4eef9888b28c749e8900ee8cb1a4';
 
 async function check() {
@@ -51,7 +54,16 @@ async function check() {
   }
   // Usage counting is optional infrastructure: report its state without failing the release.
   const usage = await get(base + '/api/usage');
-  console.log(usage.status === 204 ? 'INFO  usage counting: active (D1 bound)' : `INFO  usage counting: not storing yet (HTTP ${usage.status}; bind a D1 database as USAGE_DB, see docs/USAGE-COUNTING.md)`);
+  if (usage.status === 204) {
+    // Storage is bound: prove a count persists, using a synthetic test count that never mixes with real totals.
+    const total = async () => (await (await get(base + '/api/usage?test-total=1')).json()).total;
+    const before = await total();
+    const beacon = await fetch(base + '/api/usage', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-usage-test': '1', 'user-agent': 'msd-verify-production/1.0' }, body: '{"tool":"midi-player","action":"run","source":"none"}' });
+    const after = await total();
+    ok('usage counting persists a synthetic test count', beacon.status === 204 && after === before + 1, `beacon HTTP ${beacon.status}; test total ${before} → ${after}`);
+  } else {
+    console.log(`INFO  usage counting: not storing yet (HTTP ${usage.status}; bind a D1 database as USAGE_DB, see docs/USAGE-COUNTING.md)`);
+  }
   const missingPage = await get(base + '/this-page-does-not-exist-msd/');
   ok('unknown path returns 404', missingPage.status === 404, `HTTP ${missingPage.status}`);
 
@@ -72,6 +84,17 @@ async function check() {
     ok('www redirects to the apex keeping path and query', [301, 308].includes(www.status) && www.headers.get('location') === `${PRODUCTION}/tools/?check=1`, `HTTP ${www.status} → ${www.headers.get('location')}`);
     const alias = await get('https://music-software-development.pages.dev/');
     ok('pages.dev alias is noindex', /noindex/i.test(alias.headers.get('x-robots-tag') ?? ''), `x-robots-tag: ${alias.headers.get('x-robots-tag')}`);
+    if (deploymentUrl) {
+      // The address Wrangler printed for this deployment, e.g. https://1a2b3c4d.music-software-development.pages.dev
+      for (const path of ['/', '/tools/midi-player/', '/sitemap.xml']) {
+        const res = await get(deploymentUrl + path);
+        ok(`deployment address ${path} is noindex`, res.status === 200 && /noindex/i.test(res.headers.get('x-robots-tag') ?? ''), `HTTP ${res.status}, x-robots-tag: ${res.headers.get('x-robots-tag')}`);
+      }
+    }
+    for (const path of ['/', '/tools/midi-player/']) {
+      const res = await get(PRODUCTION + path);
+      ok(`production ${path} has no noindex header`, res.ok && !/noindex/i.test(res.headers.get('x-robots-tag') ?? ''), `x-robots-tag: ${res.headers.get('x-robots-tag')}`);
+    }
   }
   return results;
 }

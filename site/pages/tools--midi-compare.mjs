@@ -9,7 +9,7 @@ export default {
   description: 'Compare two MIDI files in your browser: added, removed and moved notes, length and velocity changes, tempo, programs and controllers. Export the differences as CSV.',
   updated: '2026-12-05',
   card: { rank: 25, name: 'MIDI compare', summary: 'See exactly which notes, tempos, programs and controllers differ between two MIDI files.' },
-  related: ['/tools/midi-file-analyzer/', '/tools/midi-player/', '/tools/midi-tempo-changer/', '/midi-test-files/', '/midi-files/'],
+  related: ['/tools/midi-file-analyzer/', '/tools/midi-player/', '/tools/midi-tempo-changer/', '/midi-test-files/', '/midi-files/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-compare.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>Compare two MIDI files</h1>

@@ -11,7 +11,7 @@ export default {
     name: 'MIDI player with piano roll',
     summary: 'Open a .mid file, watch its notes on a piano roll and hear a quick preview with per-channel mute and solo.',
   },
-  related: ['/tools/midi-file-analyzer/', '/tools/midi-to-wav/', '/tools/midi-tempo-changer/', '/tools/midi-track-splitter/', '/midi-test-files/', '/tools/musicxml-to-midi/', '/web-audio-timing/'],
+  related: ['/tools/midi-file-analyzer/', '/tools/midi-to-wav/', '/tools/midi-tempo-changer/', '/tools/midi-track-splitter/', '/midi-test-files/', '/tools/musicxml-to-midi/', '/web-audio-timing/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-player.mjs'],
   styles: ['/assets/tools/midi-player.css'],
   content: `<h1>MIDI player with piano roll</h1>
@@ -66,6 +66,7 @@ export default {
 <ul>
 <li>Too fast or too slow? Change the tempo with the <a href="/tools/midi-tempo-changer/">MIDI tempo changer</a>, or read why a file can <a href="/midi-troubleshooting/#wrong-tempo">import at the wrong tempo</a>.</li>
 <li>Wrong key? Shift every note with the <a href="/tools/midi-transposer/">MIDI transposer</a>.</li>
+<li>Sloppy timing, uneven velocities or drums you don’t want? Use <a href="/tools/midi-cleanup/">MIDI cleanup</a> to quantize, even out velocities and remove the drum channel.</li>
 <li>Need one instrument on its own? Save each track or channel as a separate file with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</li>
 <li>Have sheet music instead? Convert MusicXML first with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</li>
 <li>Notes that never stop? The analyzer’s stuck-note check tells a missing Note Off apart from a sustain pedal left down.</li>

@@ -121,6 +121,9 @@ test('indexable build: canonicals, sitemap, robots, IndexNow key, pages.dev noin
   const headers = await readFile(join(dir, '_headers'), 'utf8');
   assert.ok(headers.includes(`  Content-Security-Policy: ${CSP}\n`));
   assert.ok(headers.includes('https://:project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow\n'));
+  assert.ok(headers.includes('https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow\n'), 'deployment and branch addresses are noindex');
+  const firstRule = headers.split('\n').slice(0, headers.split('\n').indexOf('https://:project.pages.dev/*'));
+  assert.ok(!firstRule.some((l) => /X-Robots-Tag/i.test(l)), 'the production rule (/*) carries no noindex');
   assert.ok(!/^\/\*\n(?:  .*\n)*  X-Robots-Tag/m.test(headers), 'the production catch-all is not noindex');
 });
 
