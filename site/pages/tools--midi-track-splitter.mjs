@@ -12,7 +12,7 @@ export default {
   description: 'Split a MIDI file into one file per track or per channel, each keeping the tempo and time signatures. Download parts one at a time or as a ZIP. No upload.',
   updated: '2026-12-05',
   card: { rank: 24, name: 'MIDI track splitter', summary: 'Save each track or channel of a MIDI file as its own .mid file, with the tempo map kept.' },
-  related: ['/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/'],
+  related: ['/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-track-splitter.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI track splitter</h1>

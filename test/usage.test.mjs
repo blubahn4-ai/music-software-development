@@ -2,31 +2,37 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseUsage, TOOLS, ACTIONS, SOURCES } from '../src/usage-schema.mjs';
 import { optedOut } from '../src/usage.mjs';
-import { onRequestPost, onRequestGet } from '../functions/api/usage.js';
+import { onRequestPost, onRequestGet, optedOut as serverOptedOut, SCHEMA } from '../functions/api/usage.js';
 
 /** A fake D1 that records statements, optionally failing until the table exists. */
 function fakeDb({ tableExists = true } = {}) {
   const rows = new Map();
   const log = [];
   let table = tableExists;
-  return {
-    rows, log,
-    prepare(sql) {
-      return {
-        bind(...args) { this.args = args; return this; },
-        async run() {
-          log.push(sql.split(' ').slice(0, 3).join(' '));
-          if (sql.startsWith('CREATE')) { table = true; return {}; }
-          if (!table) throw new Error('no such table: tool_usage');
-          const key = this.args.join('|');
-          rows.set(key, (rows.get(key) ?? 0) + 1);
-          return {};
-        },
-      };
+  const statement = (sql) => ({
+    args: [],
+    bind(...args) { this.args = args; return this; },
+    async run() {
+      log.push(sql.split(/\s+/).slice(0, 3).join(' '));
+      if (sql.startsWith('CREATE')) { table = true; return {}; }
+      if (!table) throw new Error('no such table: tool_usage');
+      const key = this.args.join('|');
+      rows.set(key, (rows.get(key) ?? 0) + 1);
+      return {};
     },
-  };
+    async first() {
+      if (!table) throw new Error('no such table: tool_usage');
+      const [day] = this.args;
+      let total = 0;
+      for (const [k, v] of rows) { const parts = k.split('|'); if (parts[0] === day && parts[4] === '1') total += v; }
+      return { total };
+    },
+  });
+  return { rows, log, prepare: statement };
 }
-const post = (body, env) => onRequestPost({ request: new Request('https://x.test/api/usage', { method: 'POST', body }), env });
+const post = (body, env, headers = {}) => onRequestPost({ request: new Request('https://x.test/api/usage', { method: 'POST', body, headers }), env });
+const get = (env, query = '') => onRequestGet({ request: new Request(`https://x.test/api/usage${query}`), env });
+const day = new Date().toISOString().slice(0, 10);
 
 test('allowlist: only tool, action and source from fixed sets', () => {
   assert.deepEqual(parseUsage('{"tool":"midi-player","action":"play","source":"sample"}'), { tool: 'midi-player', action: 'play', source: 'sample' });
@@ -37,10 +43,10 @@ test('allowlist: only tool, action and source from fixed sets', () => {
     '{"tool":"evil","action":"play"}', '{"tool":"midi-player","action":"delete"}', '[1]', 'null', 'not json',
     JSON.stringify({ tool: 'midi-player', action: 'play', source: 'x'.repeat(300) }),
   ]) assert.equal(parseUsage(bad), null, bad);
-  assert.ok(TOOLS.size >= 14 && ACTIONS.has('error') && SOURCES.has('example'));
+  assert.ok(TOOLS.size >= 15 && ACTIONS.has('error') && SOURCES.has('example'));
 });
 
-test('opt-out signals are respected', () => {
+test('opt-out signals are respected in the browser', () => {
   assert.equal(optedOut({ globalPrivacyControl: true }), true);
   assert.equal(optedOut({ doNotTrack: '1' }), true);
   assert.equal(optedOut({ doNotTrack: 'unspecified' }), false);
@@ -53,10 +59,29 @@ test('function counts daily totals, creates the table on first use, and always a
   for (let i = 0; i < 3; i++) assert.equal((await post('{"tool":"midi-player","action":"play","source":"file"}', env)).status, 204);
   assert.equal((await post('{"tool":"midi-player","action":"play","file":"secret.mid"}', env)).status, 204);
   assert.equal((await post('garbage', env)).status, 204);
-  const day = new Date().toISOString().slice(0, 10);
-  assert.deepEqual([...db.rows], [[`${day}|midi-player|play|file`, 3]]);
+  assert.deepEqual([...db.rows], [[`${day}|midi-player|play|file|0`, 3]]);
   assert.ok(db.log.includes('CREATE TABLE IF'));
   assert.equal((await post('{"tool":"midi-player","action":"play"}', {})).status, 204, 'no database: stores nothing, still 204');
-  assert.equal((await onRequestGet({ env })).status, 204);
-  assert.equal((await onRequestGet({ env: {} })).status, 503);
+  assert.equal((await get(env)).status, 204);
+  assert.equal((await get({})).status, 503);
+});
+
+test('server honours Sec-GPC and DNT headers', async () => {
+  const db = fakeDb();
+  for (const headers of [{ 'sec-gpc': '1' }, { dnt: '1' }]) assert.equal((await post('{"tool":"midi-compare","action":"run"}', { USAGE_DB: db }, headers)).status, 204);
+  assert.equal(db.rows.size, 0, 'nothing stored for opted-out requests');
+  assert.equal(serverOptedOut(new Headers({ 'sec-gpc': '0' })), false);
+});
+
+test('synthetic test counts are kept apart and only they can be read back', async () => {
+  const db = fakeDb();
+  const env = { USAGE_DB: db };
+  await post('{"tool":"midi-compare","action":"run","source":"sample"}', env);
+  await post('{"tool":"midi-compare","action":"run","source":"sample"}', env, { 'x-usage-test': '1' });
+  await post('{"tool":"midi-compare","action":"run","source":"sample"}', env, { 'x-usage-test': '1' });
+  assert.deepEqual(Object.fromEntries(db.rows), { [`${day}|midi-compare|run|sample|0`]: 1, [`${day}|midi-compare|run|sample|1`]: 2 });
+  const res = await get(env, '?test-total=1');
+  assert.deepEqual(await res.json(), { day, total: 2 }, 'the real count of 1 is not exposed');
+  assert.equal((await get({}, '?test-total=1')).status, 503);
+  assert.match(SCHEMA, /PRIMARY KEY \(day, tool, action, source, test\)/);
 });

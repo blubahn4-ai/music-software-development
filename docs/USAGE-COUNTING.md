@@ -8,11 +8,11 @@ When a visitor uses a tool, the page sends one small beacon with exactly three f
 
 | Field | Values |
 | --- | --- |
-| `tool` | one of 14 tool names (`midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
+| `tool` | one of 15 tool names (`midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
 | `action` | `load` (a file was opened), `run` (a result was produced), `play` (audio started; once per loaded song in the player), `download` (a file was saved), `error` (the tool could not finish) |
 | `source` | `sample` (built-in sample), `example` (a linked test file), `file` (the visitor's own file), `none` |
 
-The Pages Function `functions/api/usage.js` validates the beacon against `src/usage-schema.mjs` and adds 1 to a daily total: `(day, tool, action, source) → count`.
+The Pages Function `functions/api/usage.js` validates the beacon against `src/usage-schema.mjs` and adds 1 to a daily total: `(day, tool, action, source, test) → count`. `test` is 0 for every real visitor (see *Synthetic test counts* below).
 
 **Never sent or stored:**
 
@@ -22,7 +22,7 @@ The Pages Function `functions/api/usage.js` validates the beacon against `src/us
 - IP addresses, user agents or cookies
 - any identifier
 
-Beacons with any other field are rejected; a test checks that a beacon carrying a file name is refused. Browsers that send **Global Privacy Control** or **Do Not Track** send nothing. Each page view sends at most 60 beacons. The endpoint always answers 204, so it can never break a page.
+Beacons with any other field are rejected; a test checks that a beacon carrying a file name is refused. Browsers that send **Global Privacy Control** or **Do Not Track** send nothing, and the server also refuses to count any request carrying `Sec-GPC: 1` or `DNT: 1`, in case a page or extension sends a beacon anyway. Each page view sends at most 60 beacons. The endpoint always answers 204, so it can never break a page.
 
 The public wording is on the About page (`/about/#privacy`) and matches this behaviour.
 
@@ -33,28 +33,40 @@ The public wording is on the About page (`/about/#privacy`) and matches this beh
 3. Redeploy so the binding applies: either the next merge to `main`, or **Deployments → latest production deployment → ⋯ → Retry deployment**.
 4. Check: `https://music-software-development.com/api/usage` answers **204** once storage works, and **503** while it is not set up. The release verifier prints this line on every deploy.
 
-You don't need to run any SQL: the function creates its table (`tool_usage`) the first time it counts.
+You don't need to run any SQL: the function creates its table (`tool_usage`) on the first check or count. The same schema is in `migrations/0001_tool_usage.sql` if you prefer to create it yourself (D1 → msd-usage → Console, paste and run); a test keeps the two identical.
+5. The next release run then proves storage end to end: the verifier sends **one synthetic test count** and checks that today's test total went up by exactly 1 (`PASS usage counting persists a synthetic test count`).
+
+## Synthetic test counts
+
+Release checks must prove counting works without polluting real numbers. A beacon sent with the header `X-Usage-Test: 1` is stored with `test = 1`; real visitors' browsers never send that header. `GET /api/usage?test-total=1` returns `{"day": "YYYY-MM-DD", "total": n}`, today's **synthetic** total only. Real totals are never readable over HTTP, only in the D1 console.
+
+Each production release adds 1 synthetic `midi-player run` count. Every query below filters on `test = 0`; keep that filter in your own queries.
+
+Verified before release (December 5, 2026) with a real local D1 database through `wrangler pages dev --d1 USAGE_DB`: health check 204, a synthetic count stored as `test = 1` and still there after a restart, real browser beacons stored as `test = 0`, and nothing stored for a GPC browser, for `Sec-GPC`/`DNT` request headers, or for a beacon with an extra field. Production storage itself is unverified until the owner binds `USAGE_DB`.
 
 ## Reading the totals
 
-In **D1 → msd-usage → Console**:
+In **D1 → msd-usage → Console** (all queries exclude synthetic test counts):
 
 ```sql
 -- Last 28 days, by tool and action
 SELECT tool, action, SUM(count) AS total
-FROM tool_usage WHERE day >= date('now', '-28 day')
+FROM tool_usage WHERE test = 0 AND day >= date('now', '-28 day')
 GROUP BY tool, action ORDER BY total DESC;
 
 -- Own files vs samples, per tool
 SELECT tool, source, SUM(count) AS total
-FROM tool_usage WHERE action IN ('run', 'load') AND day >= date('now', '-28 day')
+FROM tool_usage WHERE test = 0 AND action IN ('run', 'load') AND day >= date('now', '-28 day')
 GROUP BY tool, source ORDER BY tool, total DESC;
 
 -- Error rate per tool
 SELECT tool,
   SUM(CASE WHEN action = 'error' THEN count ELSE 0 END) AS errors,
   SUM(CASE WHEN action IN ('run', 'load') THEN count ELSE 0 END) AS runs
-FROM tool_usage GROUP BY tool ORDER BY errors DESC;
+FROM tool_usage WHERE test = 0 GROUP BY tool ORDER BY errors DESC;
+
+-- Synthetic release checks only (should rise by 1 per release)
+SELECT day, SUM(count) FROM tool_usage WHERE test = 1 GROUP BY day ORDER BY day DESC;
 ```
 
 ## Reading the numbers correctly

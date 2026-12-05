@@ -1,10 +1,17 @@
 # YouTube demo: online MIDI player with WAV export
 
-- **Video:** `midi-player-demo.mp4`, 1280×720, H.264, 31 s.
-  - Recorded on December 5, 2026 from the live site (https://music-software-development.com/tools/midi-player/) with Playwright, using `record.cjs`. The captions are overlaid only in the recording.
-  - **The video has no sound.** Playwright cannot capture audio. Before uploading, add royalty-free music or a voiceover reading the captions (for example in YouTube Studio's Audio editor or any video editor).
+- **Video:** `midi-player-demo.mp4`, 1280×720, H.264 with AAC stereo audio, 31 s.
+  - Recorded on December 5, 2026 from the live site (https://music-software-development.com/tools/midi-player/) with Playwright, using `record.cjs`, which also writes the timing of each step and caption (`timing.json`). The captions are burned into the picture.
+  - **Audio:** the site's own preview synth playing its original built-in sample song (generated in the browser by `makeSampleMidi()` in this repository), exported with the player's **Download as WAV** button: the full band while the video plays, the drums-muted export from the moment channel 10 is muted, and the drums-muted export again, quieter, under the closing captions. No third-party music, samples or voice, so there is nothing to license and no Content ID risk from other rights holders. Both exports were level-matched (gain 0.2 on the drums-muted export, which the player normalizes separately) so the mute is heard as the drums dropping out, not as a jump in volume.
+- **Captions:** `midi-player-demo.en.srt` (English, 7 cues, timed from `timing.json`). Upload it in YouTube Studio under Subtitles so the text is searchable and readable on phones; the burned-in captions stay as well.
 - **Thumbnail:** `thumbnail-1280x720.png`, a frame of the piano roll playing. Replace it with a designed thumbnail if you have one.
-- **Not uploaded:** this session has no YouTube access. The owner or ChatGPT Work uploads it.
+- **Not uploaded:** this session has no YouTube access, and nothing here claims an upload. The owner or ChatGPT Work uploads it, then adds the video URL to GitHub issue #5.
+
+## Upload settings
+
+- Visibility: Public. Category: Science & Technology. Language: English. Made for kids: No.
+- Captions: upload `midi-player-demo.en.srt` as English.
+- License: Standard YouTube License. Altered or synthetic content: No (a screen recording of a real tool).
 
 ## Title (79 characters)
 

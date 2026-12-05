@@ -196,7 +196,9 @@ export async function build({ outDir = 'dist', indexable = process.env.SITE_INDE
   }
   const rules = ['/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin', '  Content-Security-Policy: ' + CSP];
   if (!indexable) rules.push('  X-Robots-Tag: noindex, nofollow');
-  else rules.push('https://:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow');
+  // Production (the custom domain) stays indexable. Every pages.dev address is not production: the project alias,
+  // each deployment's own address (<hash>.<project>.pages.dev) and branch aliases (<branch>.<project>.pages.dev).
+  else rules.push('https://:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow', 'https://:version.:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow');
   rules.push('/downloads/*', '  Content-Disposition: attachment');
   await writeFile(outDir + '/_headers', rules.join('\n') + '\n');
   await writeFile(outDir + '/_redirects', REDIRECTS.map(([from, to]) => `${from} ${to} 301`).join('\n') + '\n');

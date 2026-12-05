@@ -12,6 +12,7 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/musicxml-measure-checker/` | Read-only MusicXML check: measures too long or short for their time signature, by part, measure and voice |
 | `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
 | `/tools/midi-player/` | MIDI file player with a canvas piano roll, mute/solo, seek, a built-in synth, WAV download and `?example=` test-file links |
+| `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
 | `/tools/midi-tempo-changer/` | Scales tempo by percent, sets one BPM, or flattens tempo changes while keeping every note's time |
@@ -59,4 +60,4 @@ Releases go through GitHub Actions to the existing Cloudflare Pages project. See
 
 The site uses the MIT-licensed Simple.css template by Kev Quirk, vendored with its license under `src/vendor/`.
 
-See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md), [phase 2 SEO notes](docs/SEO-PHASE2-2026-12-04.md), [growth sprint notes](docs/GROWTH-SPRINT-2026-12-05.md), [growth sprint 2](docs/GROWTH-SPRINT-2-2026-12-05.md), [usage counting](docs/USAGE-COUNTING.md), [SEO research and growth plan](docs/SEO-RESEARCH-2026-12-04.md) and [monetization options](docs/MONETIZATION-2026-12-04.md). Sample MusicXML scores are generated from `site/musicxml-samples.mjs`.
+See also: [Cloudflare and Search Console handoff](docs/LAUNCH.md), [historical URL audit and SEO baseline](docs/SEO-BASELINE.md), [search-intent notes for the new tools](docs/KEYWORDS-2026-12-02.md), [phase 2 SEO notes](docs/SEO-PHASE2-2026-12-04.md), [growth sprint notes](docs/GROWTH-SPRINT-2026-12-05.md), [growth sprint 2](docs/GROWTH-SPRINT-2-2026-12-05.md), [growth sprint 3](docs/GROWTH-SPRINT-3-2026-12-05.md), [usage counting](docs/USAGE-COUNTING.md), [SEO research and growth plan](docs/SEO-RESEARCH-2026-12-04.md) and [monetization options](docs/MONETIZATION-2026-12-04.md). Sample MusicXML scores are generated from `site/musicxml-samples.mjs`.

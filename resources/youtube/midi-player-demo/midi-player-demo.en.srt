@@ -1,0 +1,27 @@
+1
+00:00:01,647 --> 00:00:05,614
+Have a MIDI file you can’t preview? Play it online, free.
+
+2
+00:00:05,664 --> 00:00:07,133
+Load the sample song (or drop in your own .mid file)
+
+3
+00:00:07,183 --> 00:00:12,135
+Every bar on the piano roll is a note. Nothing is uploaded.
+
+4
+00:00:12,185 --> 00:00:16,079
+Mute or solo any channel, for example the drums on channel 10
+
+5
+00:00:16,129 --> 00:00:19,738
+Download exactly what you hear as a WAV file
+
+6
+00:00:19,788 --> 00:00:23,241
+Saved: sample-song.wav: 0:09.8, 23 notes, 0.8 MB.
+
+7
+00:00:23,291 --> 00:00:31,000
+Free online MIDI player: music-software-development.com/tools/midi-player/

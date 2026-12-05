@@ -298,6 +298,32 @@ const files = [
     }),
     expect: { format: 0, tracks: 1, division: '480 ticks per quarter note', notes: 38, durationSeconds: 4, checks: ['Channels 1, 2 and 10', 'Splitting by channel gives a conductor track plus three tracks'] },
   },  {
+    file: 'cleanup-sample.mid',
+    title: 'Played-in performance for cleanup',
+    description:
+      'Two bars at 100 BPM in 4/4, recorded-style: a piano line of 16 eighth notes on channel 1 and four half-note bass notes on channel 2, each pushed early or late by up to 31 ticks (480 PPQ) with velocities from 38 to 122, plus a steady drum pattern on channel 10 (hi-hat eighths, kick and snare). 44 notes, 4.8 seconds. Use it with the MIDI cleanup tool: remove the drums, even out the velocities and quantize the timing.',
+    bytes: writeSmf({
+      format: 1,
+      division: PPQ,
+      tracks: [
+        [meta(0, textMeta(0x03, 'Cleanup sample')), meta(0, tempoMeta(100)), meta(0, timeSignatureMeta(4, 4)), meta(3840, EOT)],
+        [meta(0, textMeta(0x03, 'Piano')), { tick: 0, bytes: channelBytes('programChange', 0, 0) },
+          ...[60, 64, 67, 72, 67, 64, 60, 64, 62, 65, 69, 74, 69, 65, 62, 59].flatMap((p, i) => {
+            const jitter = [6, -12, 25, -30, 9, -20, 31, -7, 14, -25, 3, 22, -16, 28, -9, 11][i];
+            const vel = [96, 54, 118, 61, 104, 38, 88, 72, 122, 47, 99, 65, 110, 43, 84, 77][i];
+            return note(i * 240 + jitter, 200, p, vel, 0);
+          })],
+        [meta(0, textMeta(0x03, 'Bass')), { tick: 0, bytes: channelBytes('programChange', 1, 32) },
+          ...[[36, 0, 100], [43, 17, 70], [38, -22, 112], [43, 30, 58]].flatMap(([p, j, v], i) => note(Math.max(0, i * 960 + j), 900, p, v, 1))],
+        [meta(0, textMeta(0x03, 'Drums')),
+          ...Array.from({ length: 16 }, (_, i) => note(i * 240, 60, 42, 70, 9)).flat(),
+          ...[0, 2, 4, 6].flatMap((beat) => note(beat * 480, 120, 36, 110, 9)),
+          ...[1, 3, 5, 7].flatMap((beat) => note(beat * 480, 120, 38, 105, 9))],
+      ],
+    }),
+    expect: { format: 1, tracks: 4, division: '480 ticks per quarter note', notes: 44, durationSeconds: 4.8, checks: ['Piano and bass timing off the grid by up to 31 ticks', 'Drums on channel 10'] },
+  },
+  {
     file: 'compare-original.mid',
     title: 'Compare pair: original',
     description:

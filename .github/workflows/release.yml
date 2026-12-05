@@ -71,9 +71,14 @@ jobs:
       - name: Deploy to the existing Pages project (production branch)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4.163.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$(git log -1 --format=%s)"
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4.163.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-hash="$GITHUB_SHA" --commit-message="$(git log -1 --format=%s)" | tee deploy.log
+          # The deployment's own address, used to prove non-production hosts are noindex.
+          url=$(grep -oE "https://[a-z0-9]+\.${PAGES_PROJECT}\.pages\.dev" deploy.log | tail -1 || true)
+          echo "DEPLOYMENT_URL=$url" >> "$GITHUB_ENV"
       - name: Verify production
-        run: node scripts/verify-production.mjs --wait 120
+        run: node scripts/verify-production.mjs --wait 120 ${DEPLOYMENT_URL:+--deployment-url "$DEPLOYMENT_URL"}
       - name: Submit the sitemap to IndexNow
         continue-on-error: true
         run: node scripts/submit-indexnow.mjs dist
