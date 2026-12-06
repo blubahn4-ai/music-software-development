@@ -115,10 +115,11 @@ for (const [label, profile] of profiles) {
         const a = document.querySelector('header > a');
         const r = a.getBoundingClientRect();
         const bg = (el) => getComputedStyle(el).backgroundColor;
-        return { box: { x: r.right + 4, y: r.top, width: 12, height: Math.max(4, r.height) }, html: bg(document.documentElement), body: bg(document.body), header: bg(a.parentElement), scale: window.visualViewport?.scale, inner: window.innerWidth, scrollY: window.scrollY };
+        const focus = document.activeElement;
+        return { box: { x: r.right + 4, y: r.top + window.scrollY, width: 12, height: Math.max(4, r.height) }, html: bg(document.documentElement), body: bg(document.body), header: bg(a.parentElement), scale: window.visualViewport?.scale, inner: window.innerWidth, scrollY: window.scrollY, focus: focus && focus !== document.body ? `${focus.tagName.toLowerCase()}#${focus.id}` : 'none' };
       });
-      const pixel = averagePngColour(await page.screenshot({ clip: facts.box }));
-      violations.push(`(diagnosis: rendered pixels next to the site name ${pixel}; computed html ${facts.html}, body ${facts.body}, header ${facts.header}; viewport ${facts.inner}px at scale ${facts.scale}, scrollY ${facts.scrollY})`);
+      const pixel = await page.screenshot({ clip: facts.box, fullPage: true }).then(averagePngColour, (e) => `unavailable (${e.message.split('\n')[0]})`);
+      violations.push(`(diagnosis: rendered pixels next to the site name ${pixel}; computed html ${facts.html}, body ${facts.body}, header ${facts.header}; viewport ${facts.inner}px at scale ${facts.scale}, scrollY ${facts.scrollY}, focus ${facts.focus})`);
     }
     if (!pass && process.env.SCREENSHOT_DIR) {
       mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
