@@ -31,9 +31,9 @@ The earlier version said "Download exactly what you hear as a WAV file". That st
 - Captions: upload `midi-player-demo.en.srt` as English.
 - License: Standard YouTube License. Altered or synthetic content: No (a screen recording of a real tool).
 
-## Title (78 characters)
+## Title (65 characters; owner-approved December 6)
 
-Free Online MIDI Player: Slow Down, Loop and Transpose a MIDI File, Export WAV
+Free Online MIDI Player – Slow Down, Loop, Transpose & Export WAV
 
 ## Description
 
@@ -50,7 +50,7 @@ In this demo:
 • Speed 50–150%, an A–B loop that snaps to bar lines, and transpose ±12 semitones (drums stay put)
 • Mute or solo any channel, such as the drums on channel 10
 • Download as WAV: the original speed and key, with only the channels you can hear
-• Open the same file in the MIDI cleanup, transposer, tempo changer, analyzer and more without choosing it again
+• Open the same file in the MIDI cleanup, stuck note fixer, transposer, tempo changer, analyzer and more without choosing it again
 
 The built-in synth is a simple preview, so your DAW's instruments will sound different. To save a slower or transposed file, use the free MIDI tempo changer or MIDI transposer on the same site.
 
