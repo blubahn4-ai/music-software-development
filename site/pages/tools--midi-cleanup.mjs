@@ -62,10 +62,11 @@ ${range('mcl-q-swing', 'Swing', 0)}
 </section>
 <h2 id="remove-drums">Remove drums from a MIDI file</h2>
 <p>In General MIDI, drums are on <strong>channel 10</strong>, and each note number picks a drum sound rather than a pitch. Removing channel 10 therefore deletes the whole drum kit and leaves the melody, chords and bass. That is useful for a backing track to play drums along with, for notation, where drums would appear as random pitches, or before converting to sheet music. The cleanup tool ticks channel 10 by default when the file has one. Untick it to keep the drums, or tick any other channel to remove that instrument instead. Program changes and controllers on removed channels go too, so nothing is left behind. To keep every part but in separate files, use the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</p>
+<p>This removes drums from a <em>MIDI file</em>, where the drums are separate note data. A recording (MP3 or WAV) has every instrument mixed into one waveform, so taking its drums out needs an audio stem-separation tool instead.</p>
 <h2 id="velocity">Change MIDI velocity</h2>
 <p>Velocity (1–127) is how hard each note was played, and most synths use it for loudness and tone. Played-in files often have a few notes much louder or softer than the rest. The options:</p>
 <ul>
-<li><strong>Even out</strong> moves every velocity toward a target by a percentage: 50% halves each note’s distance from the target, keeping some expression, while 100% sets them all to the target.</li>
+<li><strong>Even out</strong> (normalize) moves every velocity toward a target by a percentage: 50% halves each note’s distance from the target, keeping some expression, while 100% sets them all to the target.</li>
 <li><strong>Scale</strong> multiplies every velocity (80% makes the part quieter, 120% louder), keeping the relative dynamics.</li>
 <li><strong>Set</strong> gives every note the same velocity, the usual choice for drum machines and step sequences.</li>
 <li><strong>Fit into a range</strong> maps the full range 1–127 onto, say, 40–110, so nothing is inaudible or harsh.</li>

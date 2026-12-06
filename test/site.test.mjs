@@ -177,3 +177,13 @@ test('every code block in the built pages is keyboard-focusable', async () => {
     }
   }
 });
+
+test('every page declares the site icon, and /favicon.ico is built', async () => {
+  const { renderPage, loadPages } = await import('../build.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const pages = await loadPages();
+  for (const page of pages) assert.match(renderPage(page, pages, { indexable: true }), /<link rel="icon" href="\/assets\/favicon\.svg" type="image\/svg\+xml">/, page.path);
+  const ico = await readFile(new URL('../site/static/favicon.ico', import.meta.url));
+  assert.deepEqual([...ico.subarray(0, 4)], [0, 0, 1, 0], 'ICO header');
+  assert.match(await readFile(new URL('../src/favicon.svg', import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+});

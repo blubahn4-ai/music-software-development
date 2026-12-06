@@ -4,12 +4,12 @@ export default {
   order: 54,
   title: 'MIDI player online with piano roll',
   description:
-    'Play MIDI files online with a scrolling piano roll, mute and solo per channel, seeking, and WAV download. Free, works on phones, and nothing is uploaded.',
+    'Play MIDI files online with a scrolling piano roll. Slow down, loop a passage, transpose, mute or solo channels and save as WAV. Free; nothing is uploaded.',
   updated: '2026-12-05',
   card: {
     rank: 4,
     name: 'MIDI player with piano roll',
-    summary: 'Open a .mid file, watch its notes on a piano roll and hear a quick preview with per-channel mute and solo.',
+    summary: 'Open a .mid file, watch its notes on a piano roll, and practise with slow-down, A–B loop, transpose and per-channel mute and solo.',
   },
   related: ['/tools/midi-file-analyzer/', '/tools/midi-to-wav/', '/tools/midi-tempo-changer/', '/tools/midi-track-splitter/', '/midi-test-files/', '/tools/musicxml-to-midi/', '/web-audio-timing/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-player.mjs'],

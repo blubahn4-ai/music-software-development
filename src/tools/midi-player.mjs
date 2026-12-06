@@ -316,7 +316,8 @@ function initPlayer(root) {
   let cssHeight = 0;
 
   const audible = (channel) => !muted.has(channel) && (soloed.size === 0 || soloed.has(channel));
-  const songTime = () => (playing ? anchor.song + (audio.currentTime - anchor.context) * rate : position);
+  // Notes start 60 ms after a (re)start; until then the playhead holds at the start instead of reading slightly before it.
+  const songTime = () => (playing ? anchor.song + Math.max(0, audio.currentTime - anchor.context) * rate : position);
   const toContext = (t) => anchor.context + (t - anchor.song) / rate;
   const activeLoop = () => (loopToggle.checked && song ? loopRange(markA, markB, song.duration) : null);
   const playNote = (n, when, end) => {

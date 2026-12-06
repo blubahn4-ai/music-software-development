@@ -8,6 +8,9 @@
 // Synthetic counts: a request with the header X-Usage-Test: 1 is stored with test = 1, so release checks can prove
 // that counting persists without mixing into real totals. GET /api/usage?test-total=1 returns only today's
 // synthetic total; real counts are never readable over HTTP.
+// Free-tier guard: at most USAGE_DAILY_CAP beacons (default 20,000) are stored per UTC day, test counts included.
+// Each stored beacon writes a few D1 rows (a counter row, a usage row and their keys), so the cap keeps writes well
+// under the D1 Free plan's 100,000 rows written per day, and the counter can never grow into paid usage.
 import { parseUsage } from '../../src/usage-schema.mjs';
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS tool_usage (
@@ -18,6 +21,13 @@ export const SCHEMA = `CREATE TABLE IF NOT EXISTS tool_usage (
   test INTEGER NOT NULL DEFAULT 0,
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, tool, action, source, test))`;
+export const DAILY_SCHEMA = `CREATE TABLE IF NOT EXISTS usage_daily (
+  day TEXT NOT NULL PRIMARY KEY,
+  total INTEGER NOT NULL DEFAULT 0)`;
+export const DEFAULT_DAILY_CAP = 20_000;
+// Adds 1 to today's total unless the cap is reached; RETURNING gives no row when the cap stopped the update.
+const CLAIM = 'INSERT INTO usage_daily (day, total) VALUES (?1, 1) ' +
+  'ON CONFLICT (day) DO UPDATE SET total = total + 1 WHERE total < ?2 RETURNING total';
 const UPSERT = 'INSERT INTO tool_usage (day, tool, action, source, test, count) VALUES (?1, ?2, ?3, ?4, ?5, 1) ' +
   'ON CONFLICT (day, tool, action, source, test) DO UPDATE SET count = count + 1';
 const TEST_TOTAL = 'SELECT COALESCE(SUM(count), 0) AS total FROM tool_usage WHERE test = 1 AND day = ?1';
@@ -30,14 +40,25 @@ export const optedOut = (headers) => headers.get('sec-gpc') === '1' || headers.g
 
 async function ensureTable(db) {
   await db.prepare(SCHEMA).run();
+  await db.prepare(DAILY_SCHEMA).run();
 }
+
+const dailyCap = (env) => {
+  const n = Number(env.USAGE_DAILY_CAP);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_DAILY_CAP;
+};
 
 export async function onRequestPost({ request, env }) {
   const text = await request.text();
   const usage = parseUsage(text);
   if (!usage || !env.USAGE_DB || optedOut(request.headers)) return empty(204);
   const test = request.headers.get('x-usage-test') === '1' ? 1 : 0;
-  const write = () => env.USAGE_DB.prepare(UPSERT).bind(today(), usage.tool, usage.action, usage.source, test).run();
+  const day = today();
+  const write = async () => {
+    const claimed = await env.USAGE_DB.prepare(CLAIM).bind(day, dailyCap(env)).first();
+    if (!claimed) return; // daily cap reached: store nothing more today
+    await env.USAGE_DB.prepare(UPSERT).bind(day, usage.tool, usage.action, usage.source, test).run();
+  };
   try {
     await write();
   } catch {

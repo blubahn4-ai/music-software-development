@@ -152,7 +152,7 @@ export function renderPage(page, pages, { indexable }) {
   const scripts = (page.scripts ?? []).map((src) => '<script type="module" src="' + src + '"></script>').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
-    '<link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
+    '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
     (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + (missing ? '' : structuredData(page)) +
     '</head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
@@ -208,6 +208,8 @@ export async function build({ outDir = 'dist', indexable = process.env.SITE_INDE
   rules.push('/downloads/*', '  Content-Disposition: attachment');
   await writeFile(outDir + '/_headers', rules.join('\n') + '\n');
   await writeFile(outDir + '/_redirects', REDIRECTS.map(([from, to]) => `${from} ${to} 301`).join('\n') + '\n');
+  // /favicon.ico for browsers and tools that request it directly instead of reading <link rel="icon"> (avoids a 404 on every page).
+  await cp('site/static/favicon.ico', outDir + '/favicon.ico');
   await writeFile(outDir + '/robots.txt', indexable ? 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n');
   if (indexable) {
     if (indexNowKey) await writeFile(outDir + '/' + indexNowKey + '.txt', indexNowKey);

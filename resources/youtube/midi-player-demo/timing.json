@@ -1,0 +1,69 @@
+{
+ "marks": {
+  "play": 6.539,
+  "speed": 11.564,
+  "loopA": 14.606,
+  "loopB": 17.253,
+  "transpose": 22.068,
+  "mute": 26.818,
+  "pause": 30.351,
+  "audioStart": 6.519,
+  "saved": 33.235,
+  "handoff": 39.921,
+  "end": 47.932
+ },
+ "captions": [
+  [
+   1.298,
+   "Have a MIDI file you can’t preview? Play it online, free."
+  ],
+  [
+   4.812,
+   "Load the sample song, or drop in your own .mid file. Nothing is uploaded."
+  ],
+  [
+   6.539,
+   "Every bar on the piano roll is a note"
+  ],
+  [
+   10.554,
+   "Practise a part: slow it down to 75%"
+  ],
+  [
+   14.565,
+   "Loop a passage: set the start and end, snapped to bar lines"
+  ],
+  [
+   18.056,
+   "Looping 0:04.8 (bar 3) to 0:08.8 (end of bar 4)"
+  ],
+  [
+   22.058,
+   "Transpose to your key, up or down 12 semitones; drums stay put"
+  ],
+  [
+   26.069,
+   "Mute or solo any channel, for example the drums on channel 10"
+  ],
+  [
+   30.38,
+   "Save as WAV: original speed and key, only the channels you hear"
+  ],
+  [
+   33.237,
+   "Saved: sample-song.wav: 0:09.8, 23 notes, 0.8 MB."
+  ],
+  [
+   36.239,
+   "Open the same file in 8 other tools, such as MIDI cleanup"
+  ],
+  [
+   39.923,
+   "Cleanup opened it straight away: sample-song.mid"
+  ],
+  [
+   43.428,
+   "Free online MIDI player: music-software-development.com/tools/midi-player/"
+  ]
+ ]
+}

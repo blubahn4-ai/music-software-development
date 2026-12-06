@@ -26,6 +26,24 @@ Beacons with any other field are rejected; a test checks that a beacon carrying 
 
 The public wording is on the About page (`/about/#privacy`) and matches this behaviour.
 
+## Free-tier guard
+
+At most **20,000 beacons per UTC day** are stored (synthetic test counts included). Past that, the function still answers 204 but writes nothing until the next day. A small table, `usage_daily`, holds the day's running total. Each stored beacon writes a handful of D1 rows (the daily total, the usage row and their keys), so the cap keeps writes well below the D1 Free plan's 100,000 rows written per day. On the Free plan, Cloudflare refuses work past its daily limits instead of billing. Even on a paid plan, the cap keeps usage far inside the included allowance. To change the cap, set the environment variable `USAGE_DAILY_CAP` on the Pages project; invalid values fall back to 20,000.
+
+Verified December 6, 2026 on a real local D1 database (`wrangler pages dev --d1`, Wrangler 4.163.0) with `USAGE_DAILY_CAP=5`. One synthetic count and six visitor beacons were sent; 5 were stored (1 test, 4 visitor) and 2 were refused. A GPC request stored nothing. The rows were still in the database file after the server stopped, and `SUM(count) WHERE test = 0` returned 4, excluding the synthetic count.
+
+## Why storage is still off (checked December 6, 2026)
+
+Neither Cloudflare token available to automation can create or bind a D1 database:
+
+- The token this session uses answers `Authentication error` on `/d1/database`, though it can read Pages projects.
+- The release workflow's `CLOUDFLARE_API_TOKEN` gives the same result. It is a Pages-only token, as the workflow header says. This was checked from a temporary read-only workflow on the branch `ops/d1-probe`. The owner can delete that branch; this session cannot delete branches.
+
+So the binding needs the owner, once, using one of these:
+
+- **Dashboard:** follow the steps below (about 3 minutes, free).
+- **API:** give a token **Account → D1: Edit** in addition to Pages: Edit. Then the database can be created and bound by API (`POST /accounts/{id}/d1/database`, then `PATCH` the Pages project's `deployment_configs.production.d1_databases.USAGE_DB`).
+
 ## Owner step: turn storage on (free, about 3 minutes)
 
 1. In the Cloudflare dashboard, open **Storage & Databases → D1 SQL Database → Create**. Name it `msd-usage` and create it. The D1 free plan is enough.
@@ -33,7 +51,7 @@ The public wording is on the About page (`/about/#privacy`) and matches this beh
 3. Redeploy so the binding applies: either the next merge to `main`, or **Deployments → latest production deployment → ⋯ → Retry deployment**.
 4. Check: `https://music-software-development.com/api/usage` answers **204** once storage works, and **503** while it is not set up. The release verifier prints this line on every deploy.
 
-You don't need to run any SQL: the function creates its table (`tool_usage`) on the first check or count. The same schema is in `migrations/0001_tool_usage.sql` if you prefer to create it yourself (D1 → msd-usage → Console, paste and run); a test keeps the two identical.
+You don't need to run any SQL: the function creates its tables (`tool_usage` and `usage_daily`) on the first check or count. The same schema is in `migrations/0001_tool_usage.sql` if you prefer to create it yourself (D1 → msd-usage → Console, paste and run); a test keeps the two identical.
 5. The next release run then proves storage end to end: the verifier sends **one synthetic test count** and checks that today's test total went up by exactly 1 (`PASS usage counting persists a synthetic test count`).
 
 ## Synthetic test counts

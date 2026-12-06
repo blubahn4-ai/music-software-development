@@ -6,7 +6,7 @@ export default {
   order: 70,
   title: 'MIDI tutorial for programmers',
   description: 'A programmer’s introduction to MIDI: the signal chain, note numbers, channels, velocity, the bytes of a note, and a first Web MIDI program.',
-  updated: '2026-12-02',
+  updated: '2026-12-05',
   card: { rank: 1, name: 'MIDI tutorial', summary: 'Start here: follow a note from a keyboard through three bytes to a synthesizer, then write your first MIDI program.', anchor: 'L001' },
   related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/midi-troubleshooting/', '/tools/midi-note/', '/tools/midi-message-decoder/', '/tools/midi-file-analyzer/', '/tools/midi-player/'],
   content: `<h1>MIDI tutorial for programmers</h1>
@@ -83,5 +83,5 @@ ${snippet('first-midi-program.mjs', 'program')}
 <li><a href="/web-audio-timing/">Web Audio scheduling</a>: playing sound on time in the browser.</li>
 <li><a href="/musicxml-basics/">MusicXML basics</a> and <a href="/music-sdk/">choosing an SDK</a> when your project grows.</li>
 </ol>
-<p>Tools to keep open while you learn: the <a href="/tools/midi-note/">note calculator</a>, the <a href="/tools/midi-cc-chart/">MIDI CC chart</a>, the <a href="/tools/midi-player/">online MIDI player</a> and the downloadable <a href="/midi-test-files/">MIDI test files</a>. When you start working with files, the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> parses any .mid file (or pasted bytes) event by event, and <a href="/tools/midi-compare/">MIDI compare</a> shows exactly what changed between two versions.</p>`,
+<p>Tools to keep open while you learn: the <a href="/tools/midi-note/">note calculator</a>, the <a href="/tools/midi-cc-chart/">MIDI CC chart</a>, the <a href="/tools/midi-player/">online MIDI player</a> and the downloadable <a href="/midi-test-files/">MIDI test files</a>. When you start working with files, the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> parses any .mid file (or pasted bytes) event by event, and <a href="/tools/midi-compare/">MIDI compare</a> shows exactly what changed between two versions. To change a file rather than read it, use the <a href="/tools/midi-transposer/">MIDI transposer</a> (key), the <a href="/tools/midi-tempo-changer/">tempo changer</a> (BPM), <a href="/tools/midi-cleanup/">MIDI cleanup</a> (drums, velocity, quantize) or <a href="/tools/midi-to-wav/">MIDI to WAV</a> for an audio file.</p>`,
 };
