@@ -11,6 +11,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
 
 const require = createRequire(import.meta.url);
@@ -22,6 +23,35 @@ const target = process.argv[2] || 'dist';
 const results = [];
 const record = (status, name, info = '') => results.push({ status, name, info: String(info).replace(/\s+/g, ' ').slice(0, 300) });
 const ok = (name, pass, info) => record(pass ? 'PASS' : 'FAIL', name, info);
+/** Average colour of an 8-bit RGB/RGBA, non-interlaced PNG (Playwright screenshots), as #rrggbb. Diagnostics only. */
+function averagePngColour(png) {
+  let at = 8, width = 0, height = 0, channels = 4;
+  const idat = [];
+  while (at < png.length) {
+    const len = png.readUInt32BE(at), type = png.toString('ascii', at + 4, at + 8), data = png.subarray(at + 8, at + 8 + len);
+    if (type === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); channels = data[9] === 6 ? 4 : 3; }
+    if (type === 'IDAT') idat.push(data);
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (stride + 1) + 1 + x];
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y ? out[(y - 1) * stride + x - channels] : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      out[y * stride + x] = (v + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter]) & 255;
+    }
+  }
+  const sum = [0, 0, 0];
+  for (let i = 0; i < out.length; i += channels) for (let k = 0; k < 3; k++) sum[k] += out[i + k];
+  return '#' + sum.map((s) => Math.round(s / (width * height)).toString(16).padStart(2, '0')).join('');
+}
+
 const secs = (s) => { const m = /(\d+):(\d+(?:\.\d+)?)/.exec(s ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
 
 // ---------------------------------------------------------------- target: a local build (served with its CSP) or a URL
@@ -79,6 +109,17 @@ for (const [label, profile] of profiles) {
     const sample = await page.$('main button[id$="-sample"]:not([disabled])');
     if (sample) { action = ` + ${await sample.getAttribute('id')}`; await sample.click(); await page.waitForTimeout(1200); }
     const pass = page.status === 200 && !page.errors.length && overflow <= 0 && !violations.length;
+    if (violations.some((v) => v.startsWith('color-contrast'))) {
+      // What is really on screen behind the site name, versus what axe computed.
+      const facts = await page.evaluate(() => {
+        const a = document.querySelector('header > a');
+        const r = a.getBoundingClientRect();
+        const bg = (el) => getComputedStyle(el).backgroundColor;
+        return { box: { x: r.right + 4, y: r.top, width: 12, height: Math.max(4, r.height) }, html: bg(document.documentElement), body: bg(document.body), header: bg(a.parentElement), scale: window.visualViewport?.scale, inner: window.innerWidth, scrollY: window.scrollY };
+      });
+      const pixel = averagePngColour(await page.screenshot({ clip: facts.box }));
+      violations.push(`(diagnosis: rendered pixels next to the site name ${pixel}; computed html ${facts.html}, body ${facts.body}, header ${facts.header}; viewport ${facts.inner}px at scale ${facts.scale}, scrollY ${facts.scrollY})`);
+    }
     if (!pass && process.env.SCREENSHOT_DIR) {
       mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
       await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, `${label}${path}`.replace(/[^a-z0-9]+/gi, '-') + '.png'), fullPage: false });
