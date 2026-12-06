@@ -4,7 +4,7 @@ Play any MIDI (.mid) file in your browser and practise with it: slow it down, lo
 
 0:00 Play a MIDI file on a piano roll
 0:10 Slow down, loop and transpose
-0:26 Mute drums, save as WAV, open in other tools
+0:25 Mute drums, save as WAV, open in other tools
 
 In this demo:
 • Load the built-in sample song, or drop in your own .mid file
