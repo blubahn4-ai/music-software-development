@@ -21,7 +21,7 @@ const engineName = process.env.BROWSER || 'webkit';
 const engine = playwright[engineName];
 const target = process.argv[2] || 'dist';
 const results = [];
-const record = (status, name, info = '') => results.push({ status, name, info: String(info).replace(/\s+/g, ' ').slice(0, 300) });
+const record = (status, name, info = '') => results.push({ status, name, info: String(info).replace(/\s+/g, ' ').slice(0, 700) });
 const ok = (name, pass, info) => record(pass ? 'PASS' : 'FAIL', name, info);
 /** Average colour of an 8-bit RGB/RGBA, non-interlaced PNG (Playwright screenshots), as #rrggbb. Diagnostics only. */
 function averagePngColour(png) {
@@ -108,7 +108,8 @@ for (const [label, profile] of profiles) {
     let action = '';
     const sample = await page.$('main button[id$="-sample"]:not([disabled])');
     if (sample) { action = ` + ${await sample.getAttribute('id')}`; await sample.click(); await page.waitForTimeout(1200); }
-    const pass = page.status === 200 && !page.errors.length && overflow <= 0 && !violations.length;
+    const errors = [...page.errors]; // before any diagnostic screenshot (Playwright's screenshot style is, correctly, refused by the CSP)
+    const pass = page.status === 200 && !errors.length && overflow <= 0 && !violations.length;
     if (violations.some((v) => v.startsWith('color-contrast'))) {
       // What is really on screen behind the site name, versus what axe computed.
       const facts = await page.evaluate(() => {
@@ -126,7 +127,7 @@ for (const [label, profile] of profiles) {
       await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, `${label}${path}`.replace(/[^a-z0-9]+/gi, '-') + '.png'), fullPage: false });
     }
     ok(`${label} ${path}${action}`, pass,
-      [page.status !== 200 && `HTTP ${page.status}`, page.errors.join(' | '), overflow > 0 && `overflow ${overflow}px`, violations.join(' ; ')].filter(Boolean).join(' || '));
+      [page.status !== 200 && `HTTP ${page.status}`, errors.join(' | '), overflow > 0 && `overflow ${overflow}px`, violations.join(' ; ')].filter(Boolean).join(' || '));
     await page.close();
   }
 
