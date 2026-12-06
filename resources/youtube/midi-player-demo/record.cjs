@@ -120,7 +120,7 @@ const audioTap = () => {
   mark('saved');
   await caption((await p.innerText('#mp-wav-status')).replace(/^Saved /, 'Saved: '));
   await p.waitForTimeout(3000);
-  await caption('Open the same file in 8 other tools, such as MIDI cleanup');
+  await caption('Open the same file in other tools without choosing it again, such as MIDI cleanup');
   await center('#mp-hub');
   await p.waitForTimeout(2200);
   await p.click('#mp-hub a[href="/tools/midi-cleanup/"]');

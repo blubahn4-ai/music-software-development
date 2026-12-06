@@ -1,6 +1,6 @@
 // MIDI test files for /midi-test-files/. Generated deterministically from code at build time, written to /downloads/<file>.
 // Every fact in `expect` is checked against the parsed bytes by test/downloads.test.mjs, so the page cannot drift from the files.
-import { GM_PROGRAMS, channelBytes, metaBytes, tempoMeta, textMeta, timeSignatureMeta, writeSmf } from '../src/lib/smf.mjs';
+import { GM_PERCUSSION, GM_PROGRAMS, channelBytes, metaBytes, tempoMeta, textMeta, timeSignatureMeta, writeSmf } from '../src/lib/smf.mjs';
 
 const PPQ = 480;
 const EOT = [0xff, 0x2f, 0x00];
@@ -21,14 +21,7 @@ function handWritten(format, division, trackBodies) {
   return Uint8Array.from(out);
 }
 
-export const GM_PERCUSSION = [
-  'Acoustic Bass Drum', 'Bass Drum 1', 'Side Stick', 'Acoustic Snare', 'Hand Clap', 'Electric Snare', 'Low Floor Tom', 'Closed Hi-Hat',
-  'High Floor Tom', 'Pedal Hi-Hat', 'Low Tom', 'Open Hi-Hat', 'Low-Mid Tom', 'Hi-Mid Tom', 'Crash Cymbal 1', 'High Tom',
-  'Ride Cymbal 1', 'Chinese Cymbal', 'Ride Bell', 'Tambourine', 'Splash Cymbal', 'Cowbell', 'Crash Cymbal 2', 'Vibraslap',
-  'Ride Cymbal 2', 'Hi Bongo', 'Low Bongo', 'Mute Hi Conga', 'Open Hi Conga', 'Low Conga', 'High Timbale', 'Low Timbale',
-  'High Agogo', 'Low Agogo', 'Cabasa', 'Maracas', 'Short Whistle', 'Long Whistle', 'Short Guiro', 'Long Guiro',
-  'Claves', 'Hi Wood Block', 'Low Wood Block', 'Mute Cuica', 'Open Cuica', 'Mute Triangle', 'Open Triangle',
-]; // notes 35–81
+export { GM_PERCUSSION } from '../src/lib/smf.mjs';
 
 const PROGRAMS = [0, 24, 40, 56, 73];
 // 33 pitch bend values from 0 (−8192) to 16383 (+8191) in steps of 512, one every 60 ticks; LSB first.
@@ -358,6 +351,29 @@ const files = [
       ],
     }),
     expect: { format: 1, tracks: 3, division: '480 ticks per quarter note', notes: 12, durationSeconds: (9 * Math.round(60_000_000 / 126)) / 1_000_000, checks: ['Tempo 126 BPM', 'Six differences from compare-original.mid'] },
+  },
+  {
+    file: 'stuck-notes-sample.mid',
+    title: 'Stuck notes: every common cause',
+    description:
+      'Two bars at 100 BPM in 4/4 (480 PPQ) with one example of each problem that leaves notes hanging. Channel 1 piano: an E4 whose Note Off is missing (beat 2), two G4 Note Ons before their two Note Offs (beat 3), two C5 Note Ons with only one Note Off (bar 2), an A4 whose Note Off is on the same tick as its Note On, and the sustain pedal pressed in bar 2 and never released. Channel 10: a crash cymbal with no Note Off. 13 Note Ons, 4.8 seconds. Use it with the MIDI stuck-note fixer.',
+    bytes: writeSmf({
+      format: 1,
+      division: PPQ,
+      tracks: [
+        [meta(0, textMeta(0x03, 'Stuck notes sample')), meta(0, tempoMeta(100)), meta(0, timeSignatureMeta(4, 4)), meta(3840, EOT)],
+        [meta(0, textMeta(0x03, 'Piano')), { tick: 0, bytes: channelBytes('programChange', 0, 0) },
+          ...note(0, 480, 60, 90), // C4: fine
+          on(480, 64, 88), // E4: Note Off missing
+          on(960, 67, 92), on(1200, 67, 80), off(1320, 67), off(1440, 67), // G4: repeated (On, On, Off, Off)
+          ...note(1440, 0, 69, 85), // A4: zero-length
+          { tick: 1920, bytes: channelBytes('controlChange', 0, 64, 127) }, // sustain pressed, never released
+          on(1920, 72, 95), on(2400, 72, 90), off(2880, 72), // C5: two Ons, one Off
+          ...note(2880, 480, 67, 80), ...note(3360, 480, 60, 78)],
+        [meta(0, textMeta(0x03, 'Drums')), ...note(0, 120, 36, 110, 9), ...note(960, 120, 38, 100, 9), on(1920, 49, 115, 9) /* crash: no Note Off */, ...note(2880, 120, 38, 100, 9)],
+      ],
+    }),
+    expect: { format: 1, tracks: 3, division: '480 ticks per quarter note', notes: 13, unterminated: 3, durationSeconds: 4.8, checks: ['Analyzer stuck-note check: 3 missing Note Offs, 2 repeated Note Ons, sustain held on channel 1', 'Stuck-note fixer: 6 repairs'] },
   },
 ];
 

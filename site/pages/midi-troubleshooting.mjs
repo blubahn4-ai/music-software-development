@@ -80,7 +80,7 @@ ${issue('stuck-notes', 'Stuck notes (hanging notes)', {
 <li><strong>Duplicated Note Ons</strong> from a MIDI loop: two Ons and one Off leave one voice sounding on some synths.</li>
 <li><strong>Zero-length notes in a file.</strong> If the Off sorts before the On on the same tick, the note starts and never ends.</li>
 </ul>`,
-  check: `<p>For a MIDI file, open it in the <a href="/tools/midi-file-analyzer/#stuck-notes">MIDI file analyzer</a>: its stuck-note check lists every missing Note Off, repeated Note On and sustain pedal left down, with track, channel and tick.</p><ol>
+  check: `<p>For a MIDI file, open it in the <a href="/tools/midi-file-analyzer/#stuck-notes">MIDI file analyzer</a>: its stuck-note check lists every missing Note Off, repeated Note On and sustain pedal left down, with track, channel and tick. The <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> then repairs them and lets you download the corrected file.</p><ol>
 <li>In the <a href="/web-midi-api/#monitor">monitor</a>, play the stuck key and look for its Note Off. Check that the channel and note number match the Note On.</li>
 <li>Watch for <code>controlChange controller=64</code>. A value of 127 that never returns to 0 is a stuck pedal.</li>
 <li>For a file, inspect the events in the <a href="/tools/midi-file-analyzer/">analyzer</a> and look for a Note On without a later release of the same note on the same channel.</li>

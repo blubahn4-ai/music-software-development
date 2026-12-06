@@ -1,0 +1,73 @@
+# Read-only WebKit (Safari engine) checks, on GitHub-hosted runners within the included free minutes.
+# Pull requests and pushes to main: the local build, served with its own CSP.
+# After each successful release, or on demand: production (GET requests and synthetic usage beacons only).
+# The checks are in scripts/browser-check.mjs; results appear in the run summary.
+name: webkit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'build (local build) or production'
+        default: build
+        type: choice
+        options: [build, production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  PLAYWRIGHT_VERSION: '1.63.0'
+  AXE_VERSION: '4.14.1'
+
+jobs:
+  webkit:
+    # After a release, only when it succeeded.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install Playwright and axe-core (not saved to package.json)
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@${{ env.PLAYWRIGHT_VERSION }} axe-core@${{ env.AXE_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install WebKit and its system libraries
+        run: npx playwright install --with-deps webkit
+      - name: Check the local build in WebKit
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'build')
+        env:
+          SCREENSHOT_DIR: browser-check-screenshots
+        run: |
+          npm run build
+          node scripts/browser-check.mjs dist
+      - name: Check production in WebKit
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.target == 'production')
+        env:
+          SCREENSHOT_DIR: browser-check-screenshots
+        run: node scripts/browser-check.mjs https://music-software-development.com
+      - name: Screenshots of failing pages
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check-screenshots
+          path: browser-check-screenshots
+          retention-days: 7
+          if-no-files-found: ignore

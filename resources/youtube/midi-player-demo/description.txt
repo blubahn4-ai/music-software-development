@@ -1,0 +1,16 @@
+Play any MIDI (.mid) file in your browser and practise with it: slow it down, loop a passage, transpose it to your key, mute or solo channels, then save it as a WAV file. Free, no sign-up, and your file is never uploaded.
+
+▶ Try it: https://music-software-development.com/tools/midi-player/?utm_source=youtube&utm_medium=organic_video&utm_campaign=midi_musicxml_demos&utm_content=midi-player
+
+0:00 Play a MIDI file on a piano roll
+0:10 Slow down, loop and transpose
+0:26 Mute drums, save as WAV, open in other tools
+
+In this demo:
+• Load the built-in sample song, or drop in your own .mid file
+• Speed 50–150%, an A–B loop that snaps to bar lines, and transpose ±12 semitones (drums stay put)
+• Mute or solo any channel, such as the drums on channel 10
+• Download as WAV: the original speed and key, with only the channels you can hear
+• Open the same file in the MIDI cleanup, stuck note fixer, transposer, tempo changer, analyzer and more without choosing it again
+
+The built-in synth is a simple preview, so your DAW's instruments will sound different. To save a slower or transposed file, use the free MIDI tempo changer or MIDI transposer on the same site.
