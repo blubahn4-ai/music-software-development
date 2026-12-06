@@ -41,7 +41,8 @@ test('every file parses cleanly and matches its stated format, tracks, division,
     assert.equal(divisionText(smf.division), e.division, `${d.file} division`);
     const summary = summarize(smf);
     assert.equal(summary.notes.length, e.notes, `${d.file} notes`);
-    assert.ok(summary.notes.every((n) => !n.unterminated), `${d.file} every note ends`);
+    // Only files documented as broken (the stuck-notes sample) may leave notes without a Note Off.
+    assert.equal(summary.notes.filter((n) => n.unterminated).length, e.unterminated ?? 0, `${d.file} notes without a Note Off`);
     close(summary.durationSeconds, e.durationSeconds, `${d.file} duration`);
     for (const track of smf.tracks) assert.equal(track.events.at(-1).metaType, 0x2f, `${d.file} ends each track with End of Track`);
   }

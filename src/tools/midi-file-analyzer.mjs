@@ -5,7 +5,7 @@ import {
   textMeta, timeSignatureMeta, writeSmf,
 } from '../lib/smf.mjs';
 import { track } from '../usage.mjs';
-import { takeFile } from './handoff.mjs';
+import { takeFile, sendFile } from './handoff.mjs';
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const PAGE_SIZE = 500;
@@ -619,7 +619,7 @@ function initAnalyzer(root) {
       item('Unknown chunks', a.unknownChunks.map((c) => `"${c.id}" at byte ${c.offset} (${hex(c.offset)}), ${c.length} bytes (skipped)`));
   }
 
-  function renderStuck(smf) {
+  function renderStuck(smf, bytes, fileName) {
     const r = stuckNoteReport(smf);
     const list = $('mfa-stuck');
     const where = (f) => `track ${f.track}, channel ${f.channel}, tick ${f.tick}`;
@@ -631,6 +631,14 @@ function initAnalyzer(root) {
     const hidden = r.missing.length + r.repeated.length - Math.min(20, r.missing.length) - Math.min(20, r.repeated.length);
     if (hidden > 0) items.push(`…and ${hidden} more; use the event inspector to see them all.`);
     list.replaceChildren(...(items.length ? items : ['No stuck notes: every Note On has a release, no key is started twice, and no sustain pedal is left down.']).map((t) => el('li', t)));
+    if (items.length) {
+      // Offer the repair, passing this file along (same tab only; see handoff.mjs).
+      const a = Object.assign(document.createElement('a'), { href: '/tools/midi-stuck-note-fixer/', textContent: 'Repair these in the MIDI stuck note fixer' });
+      a.addEventListener('click', () => sendFile(bytes, fileName, '/tools/midi-stuck-note-fixer/'));
+      const li = document.createElement('li');
+      li.append(a);
+      list.append(li);
+    }
   }
 
   function renderChunks(bytes, smf) {
@@ -713,7 +721,7 @@ function initAnalyzer(root) {
       current = { smf, analysis, fileName };
       renderSummary(fileName, bytes.length, analysis);
       renderChunks(bytes, smf);
-      renderStuck(smf);
+      renderStuck(smf, bytes, fileName);
       renderTracks(analysis);
       results.hidden = false;
       applyFilters();

@@ -6,7 +6,7 @@
 export const TOOLS = new Set([
   'midi-player', 'midi-file-analyzer', 'midi-compare', 'midi-to-wav', 'midi-tempo-changer', 'midi-track-splitter',
   'midi-format-converter', 'midi-to-musicxml', 'musicxml-to-midi', 'musicxml-measure-checker', 'midi-transposer',
-  'midi-chord-generator', 'step-sequencer', 'metronome', 'midi-cleanup', 'musicxml-validator',
+  'midi-chord-generator', 'step-sequencer', 'metronome', 'midi-cleanup', 'musicxml-validator', 'midi-stuck-note-fixer',
 ]);
 /** load: a file was opened; run: the tool produced a result; play: audio started; download: a file was saved; error: the tool could not finish. */
 export const ACTIONS = new Set(['load', 'run', 'play', 'download', 'error']);

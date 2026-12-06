@@ -1,0 +1,149 @@
+// Read-only browser check for music-software-development.com, written for WebKit (Safari's engine) in GitHub Actions.
+//
+//   node scripts/browser-check.mjs dist                                  serve a local build (with its CSP) and test it
+//   node scripts/browser-check.mjs https://music-software-development.com   test production (GET requests only)
+//   BROWSER=chromium node scripts/browser-check.mjs dist                 same checks in another engine
+//
+// Needs the `playwright` and `axe-core` packages (installed in CI with --no-save). Nothing is submitted anywhere:
+// pages are loaded, built-in samples are opened and files are downloaded to a temporary folder. Usage beacons are
+// sent with X-Usage-Test: 1 so they are stored as synthetic, never as visitors. Exit code 1 if any check fails.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync, readdirSync, appendFileSync } from 'node:fs';
+import { join, extname, relative } from 'node:path';
+import { createRequire } from 'node:module';
+import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
+
+const require = createRequire(import.meta.url);
+const playwright = require('playwright');
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const engineName = process.env.BROWSER || 'webkit';
+const engine = playwright[engineName];
+const target = process.argv[2] || 'dist';
+const results = [];
+const record = (status, name, info = '') => results.push({ status, name, info: String(info).replace(/\s+/g, ' ').slice(0, 300) });
+const ok = (name, pass, info) => record(pass ? 'PASS' : 'FAIL', name, info);
+const secs = (s) => { const m = /(\d+):(\d+(?:\.\d+)?)/.exec(s ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+
+// ---------------------------------------------------------------- target: a local build (served with its CSP) or a URL
+let base, server, paths;
+if (/^https?:\/\//.test(target)) {
+  base = target.replace(/\/$/, '');
+  const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
+  paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+} else {
+  const root = target;
+  const headers = readFileSync(join(root, '_headers'), 'utf8');
+  const csp = /Content-Security-Policy: (.+)/.exec(headers)?.[1];
+  const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.mid': 'audio/midi', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.xml': 'application/xml', '.musicxml': 'application/xml', '.mxl': 'application/octet-stream', '.zip': 'application/zip', '.txt': 'text/plain' };
+  server = createServer((req, res) => {
+    if (req.url.startsWith('/api/usage')) { req.resume(); res.writeHead(204); return res.end(); }
+    let file = join(root, decodeURIComponent(req.url.split('?')[0]));
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', ...(csp ? { 'Content-Security-Policy': csp } : {}) });
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name === 'index.html' ? [join(dir, e.name)] : []));
+  paths = walk(root).map((f) => `/${relative(root, f).replace(/\\/g, '/').replace(/index\.html$/, '')}`).sort();
+}
+
+const browser = await engine.launch();
+const profiles = [['iPhone 13', playwright.devices['iPhone 13']], ['Desktop 1280', { viewport: { width: 1280, height: 900 } }]];
+for (const [label, profile] of profiles) {
+  const context = await browser.newContext({ ...profile, acceptDownloads: true });
+  await context.route('**/api/usage', (route) => route.continue({ headers: { ...route.request().headers(), 'x-usage-test': '1' } }));
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP blocked ${e.violatedDirective} ${e.blockedURI}`)));
+  const open = async (path) => {
+    const page = await context.newPage();
+    page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
+    const response = await page.goto(base + path, { waitUntil: 'networkidle' });
+    page.status = response?.status();
+    return page;
+  };
+
+  // Every page: loads, no script or CSP errors, no sideways scrolling, no axe violations; tools: open their sample.
+  for (const path of paths) {
+    const page = await open(path);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await page.evaluate(axeSource);
+    const violations = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id} ${v.nodes.length}: ${v.nodes[0].target.join(' ')}`));
+    let action = '';
+    const sample = await page.$('main button[id$="-sample"]:not([disabled])');
+    if (sample) { action = ` + ${await sample.getAttribute('id')}`; await sample.click(); await page.waitForTimeout(1200); }
+    ok(`${label} ${path}${action}`, page.status === 200 && !page.errors.length && overflow <= 0 && !violations.length,
+      [page.status !== 200 && `HTTP ${page.status}`, page.errors.join(' | '), overflow > 0 && `overflow ${overflow}px`, violations.join(' ; ')].filter(Boolean).join(' || '));
+    await page.close();
+  }
+
+  // Player: practice controls. If the engine's audio clock does not run here (no audio device), say so: that is the
+  // test machine, not the site.
+  const player = await open('/tools/midi-player/');
+  ok(`${label} player: Web Audio available`, await player.evaluate(() => typeof (window.AudioContext || window.webkitAudioContext) === 'function'));
+  await player.click('#mp-sample');
+  await player.waitForSelector('#mp-ui:not([hidden])');
+  await player.selectOption('#mp-speed', '1.5');
+  await player.selectOption('#mp-transpose', '2');
+  await player.uncheck('#mp-snap');
+  const seek = (t) => player.evaluate((t) => { const s = document.getElementById('mp-seek'); s.value = String(t); s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); }, t);
+  await seek(0.5); await player.click('#mp-loop-a'); await seek(1.5); await player.click('#mp-loop-b');
+  ok(`${label} player: loop set from the marks`, /Loop on: 0:00\.5/.test(await player.textContent('#mp-loop-status')), await player.textContent('#mp-loop-status'));
+  await player.click('#mp-play');
+  const seen = [];
+  for (let i = 0; i < 14; i++) { await player.waitForTimeout(200); seen.push(secs(await player.textContent('#mp-time'))); }
+  if (new Set(seen).size <= 1) record('SKIP', `${label} player: loop playback`, `audio clock did not advance in this environment (${seen[0]})`);
+  else ok(`${label} player: playback stays inside the loop and wraps`, seen.every((t) => t >= 0.5 && t <= 1.6) && seen.some((t, i) => i && t < seen[i - 1] - 0.2), seen.join(','));
+  if ((await player.getAttribute('#mp-play', 'aria-pressed')) === 'true') await player.click('#mp-play');
+  const wav = await Promise.all([player.waitForEvent('download', { timeout: 30000 }), player.click('#mp-wav')]).then(([d]) => d.suggestedFilename(), (e) => `none: ${e.message.split('\n')[0]}`);
+  ok(`${label} player: WAV download`, /\.wav$/.test(wav), wav);
+  await player.click('#mp-hub a[href="/tools/midi-cleanup/"]');
+  const handed = await player.waitForSelector('#mcl-options:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
+  ok(`${label} hand-off: player → cleanup`, handed, await player.textContent('#mcl-status').catch(() => ''));
+  if (handed) {
+    await player.click('#mcl-run');
+    await player.waitForSelector('#mcl-report:not([hidden])');
+    await player.click('a.handoff-play');
+    const back = await player.waitForSelector('#mp-ui:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
+    ok(`${label} hand-off: cleanup → player`, back && /-clean\.mid/.test(await player.textContent('#mp-status')), await player.textContent('#mp-status'));
+  }
+  ok(`${label} player flow: no page errors`, !player.errors.length, player.errors.join(' | '));
+  await player.close();
+
+  // Stuck note fixer: from the analyzer's check, repair, download a valid file.
+  const fixer = await open('/tools/midi-file-analyzer/?example=stuck-notes-sample.mid');
+  await fixer.waitForSelector('#mfa-results:not([hidden])');
+  await fixer.click('#mfa-stuck a[href="/tools/midi-stuck-note-fixer/"]');
+  const received = await fixer.waitForSelector('#snf-found:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
+  ok(`${label} fixer: receives the analyzer's file`, received && /3 missing Note Offs/.test(await fixer.textContent('#snf-status')), await fixer.textContent('#snf-status'));
+  if (received) {
+    await fixer.click('#snf-run');
+    await fixer.waitForSelector('#snf-report:not([hidden])');
+    const [download] = await Promise.all([fixer.waitForEvent('download'), fixer.click('#snf-download')]);
+    const smf = parseSmf(new Uint8Array(readFileSync(await download.path())));
+    const notes = extractNotes(smf);
+    ok(`${label} fixer: repaired file is valid and every note ends`, download.suggestedFilename() === 'stuck-notes-sample-fixed.mid' && !smf.warnings.length && notes.length === 13 && notes.every((n) => !n.unterminated), `${download.suggestedFilename()}: ${notes.length} notes`);
+  }
+  ok(`${label} fixer flow: no page errors`, !fixer.errors.length, fixer.errors.join(' | '));
+  await fixer.close();
+
+  // On-screen piano: every key is at least 24 px wide (WCAG 2.2 target size).
+  const piano = await open('/tools/chord-identifier/');
+  const narrow = await piano.$$eval('.piano button', (keys) => keys.filter((k) => k.getBoundingClientRect().width < 24).length);
+  ok(`${label} piano keys at least 24 px wide`, narrow === 0, `${narrow} narrower`);
+  await piano.close();
+  await context.close();
+}
+await browser.close();
+server?.close();
+
+const counts = { PASS: 0, FAIL: 0, SKIP: 0 };
+for (const r of results) { counts[r.status]++; console.log(`${r.status}  ${r.name}${r.info ? `  ${r.info}` : ''}`); }
+const line = `${engineName} against ${/^https?:/.test(target) ? base : 'the local build'}: ${counts.PASS} passed, ${counts.FAIL} failed, ${counts.SKIP} skipped`;
+console.log(line);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${line}\n\n| Result | Check | Details |\n| --- | --- | --- |\n${results.map((r) => `| ${r.status} | ${r.name.replace(/\|/g, '\\|')} | ${r.info.replace(/\|/g, '\\|')} |`).join('\n')}\n`);
+}
+process.exitCode = counts.FAIL ? 1 : 0;

@@ -11,6 +11,7 @@ export const MIDI_TOOLS = [
   { path: '/tools/midi-player/', label: 'MIDI player', verb: 'Play it' },
   { path: '/tools/midi-file-analyzer/', label: 'MIDI analyzer', verb: 'Inspect every event' },
   { path: '/tools/midi-cleanup/', label: 'MIDI cleanup', verb: 'Remove drums, fix velocities, quantize' },
+  { path: '/tools/midi-stuck-note-fixer/', label: 'MIDI stuck note fixer', verb: 'Repair notes that never end' },
   { path: '/tools/midi-transposer/', label: 'MIDI transposer', verb: 'Change the key' },
   { path: '/tools/midi-tempo-changer/', label: 'MIDI tempo changer', verb: 'Change the BPM' },
   { path: '/tools/midi-track-splitter/', label: 'MIDI track splitter', verb: 'Save each track or channel' },
