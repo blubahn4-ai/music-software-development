@@ -9,3 +9,9 @@ CREATE TABLE IF NOT EXISTS tool_usage (
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, tool, action, source, test)
 );
+
+-- Daily guard (see functions/api/usage.js): stops counting after USAGE_DAILY_CAP beacons per UTC day.
+CREATE TABLE IF NOT EXISTS usage_daily (
+  day TEXT NOT NULL PRIMARY KEY,
+  total INTEGER NOT NULL DEFAULT 0
+);

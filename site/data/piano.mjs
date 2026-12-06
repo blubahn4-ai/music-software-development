@@ -17,6 +17,7 @@ export function piano(low, { pressed = false, label = 'Piano keyboard' } = {}) {
     if (BLACK.has(n % 12)) blacks.push(`<button ${attrs} class="black bk-${whites.length}"></button>`);
     else whites.push(`<button ${attrs} class="white">${n % 12 === 0 ? name : ''}</button>`);
   }
-  return `<div class="piano" role="group" aria-label="${label}">${whites.join('')}${blacks.join('')}</div>`;
+  // The wrapper scrolls sideways on phones so every key stays at least 24 px wide (WCAG 2.5.8); keys are buttons, so it is keyboard-reachable.
+  return `<div class="piano-wrap"><div class="piano" role="group" aria-label="${label}">${whites.join('')}${blacks.join('')}</div></div>`;
 }
 

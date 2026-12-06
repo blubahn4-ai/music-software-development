@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseUsage, TOOLS, ACTIONS, SOURCES } from '../src/usage-schema.mjs';
 import { optedOut } from '../src/usage.mjs';
-import { onRequestPost, onRequestGet, optedOut as serverOptedOut, SCHEMA } from '../functions/api/usage.js';
+import { onRequestPost, onRequestGet, optedOut as serverOptedOut, SCHEMA, DAILY_SCHEMA, DEFAULT_DAILY_CAP } from '../functions/api/usage.js';
 
-/** A fake D1 that records statements, optionally failing until the table exists. */
+/** A fake D1 that records statements, optionally failing until the tables exist. Models the daily cap claim. */
 function fakeDb({ tableExists = true } = {}) {
   const rows = new Map();
+  const daily = new Map();
   const log = [];
   let table = tableExists;
   const statement = (sql) => ({
@@ -14,21 +15,28 @@ function fakeDb({ tableExists = true } = {}) {
     bind(...args) { this.args = args; return this; },
     async run() {
       log.push(sql.split(/\s+/).slice(0, 3).join(' '));
-      if (sql.startsWith('CREATE')) { table = true; return {}; }
+      if (sql.startsWith('CREATE')) { if (/usage_daily/.test(sql)) table = true; return {}; }
       if (!table) throw new Error('no such table: tool_usage');
       const key = this.args.join('|');
       rows.set(key, (rows.get(key) ?? 0) + 1);
       return {};
     },
     async first() {
-      if (!table) throw new Error('no such table: tool_usage');
-      const [day] = this.args;
+      if (!table) throw new Error('no such table');
+      if (sql.startsWith('INSERT INTO usage_daily')) {
+        const [d, cap] = this.args;
+        const total = daily.get(d) ?? 0;
+        if (total >= cap) return null;
+        daily.set(d, total + 1);
+        return { total: total + 1 };
+      }
+      const [d] = this.args;
       let total = 0;
-      for (const [k, v] of rows) { const parts = k.split('|'); if (parts[0] === day && parts[4] === '1') total += v; }
+      for (const [k, v] of rows) { const parts = k.split('|'); if (parts[0] === d && parts[4] === '1') total += v; }
       return { total };
     },
   });
-  return { rows, log, prepare: statement };
+  return { rows, daily, log, prepare: statement };
 }
 const post = (body, env, headers = {}) => onRequestPost({ request: new Request('https://x.test/api/usage', { method: 'POST', body, headers }), env });
 const get = (env, query = '') => onRequestGet({ request: new Request(`https://x.test/api/usage${query}`), env });
@@ -84,4 +92,24 @@ test('synthetic test counts are kept apart and only they can be read back', asyn
   assert.deepEqual(await res.json(), { day, total: 2 }, 'the real count of 1 is not exposed');
   assert.equal((await get({}, '?test-total=1')).status, 503);
   assert.match(SCHEMA, /PRIMARY KEY \(day, tool, action, source, test\)/);
+});
+
+test('free-tier guard: nothing more is stored once the daily cap is reached', async () => {
+  const db = fakeDb();
+  const env = { USAGE_DB: db, USAGE_DAILY_CAP: '3' };
+  for (let i = 0; i < 5; i++) assert.equal((await post('{"tool":"midi-player","action":"play","source":"file"}', env)).status, 204);
+  assert.deepEqual([...db.rows], [[`${day}|midi-player|play|file|0`, 3]], 'capped at 3');
+  assert.equal(db.daily.get(day), 3);
+  const fresh = fakeDb();
+  await post('{"tool":"midi-player","action":"play"}', { USAGE_DB: fresh, USAGE_DAILY_CAP: 'nonsense' });
+  assert.equal(fresh.daily.get(day), 1, 'an invalid cap falls back to the default');
+  assert.equal(DEFAULT_DAILY_CAP, 20000);
+  assert.match(DAILY_SCHEMA, /usage_daily/);
+});
+
+test('the migration file creates exactly the tables the function creates', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const sql = await readFile(new URL('../migrations/0001_tool_usage.sql', import.meta.url), 'utf8');
+  const norm = (t) => t.replace(/--.*$/gm, '').replace(/\s+/g, ' ').replace(/ ?([(),;]) ?/g, '$1').trim();
+  for (const schema of [SCHEMA, DAILY_SCHEMA]) assert.ok(norm(sql).includes(norm(schema)), schema.split('(')[0]);
 });
