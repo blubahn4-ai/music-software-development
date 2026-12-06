@@ -1,51 +1,51 @@
 1
-00:00:01,298 --> 00:00:04,762
+00:00:00,429 --> 00:00:03,896
 Have a MIDI file you can’t preview? Play it online, free.
 
 2
-00:00:04,812 --> 00:00:06,489
+00:00:03,946 --> 00:00:05,661
 Load the sample song, or drop in your own .mid file. Nothing is uploaded.
 
 3
-00:00:06,539 --> 00:00:10,504
+00:00:05,711 --> 00:00:09,671
 Every bar on the piano roll is a note
 
 4
-00:00:10,554 --> 00:00:14,515
+00:00:09,721 --> 00:00:13,686
 Practise a part: slow it down to 75%
 
 5
-00:00:14,565 --> 00:00:18,006
+00:00:13,736 --> 00:00:17,193
 Loop a passage: set the start and end, snapped to bar lines
 
 6
-00:00:18,056 --> 00:00:22,008
+00:00:17,243 --> 00:00:21,207
 Looping 0:04.8 (bar 3) to 0:08.8 (end of bar 4)
 
 7
-00:00:22,058 --> 00:00:26,019
+00:00:21,257 --> 00:00:25,224
 Transpose to your key, up or down 12 semitones; drums stay put
 
 8
-00:00:26,069 --> 00:00:30,330
+00:00:25,274 --> 00:00:29,571
 Mute or solo any channel, for example the drums on channel 10
 
 9
-00:00:30,380 --> 00:00:33,187
+00:00:29,621 --> 00:00:32,417
 Save as WAV: original speed and key, only the channels you hear
 
 10
-00:00:33,237 --> 00:00:36,189
+00:00:32,467 --> 00:00:35,420
 Saved: sample-song.wav: 0:09.8, 23 notes, 0.8 MB.
 
 11
-00:00:36,239 --> 00:00:39,873
-Open the same file in 8 other tools, such as MIDI cleanup
+00:00:35,470 --> 00:00:39,151
+Open the same file in other tools without choosing it again, such as MIDI cleanup
 
 12
-00:00:39,923 --> 00:00:43,378
+00:00:39,201 --> 00:00:42,656
 Cleanup opened it straight away: sample-song.mid
 
 13
-00:00:43,428 --> 00:00:47,932
+00:00:42,706 --> 00:00:47,211
 Free online MIDI player: music-software-development.com/tools/midi-player/
