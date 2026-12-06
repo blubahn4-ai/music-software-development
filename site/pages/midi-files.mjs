@@ -22,7 +22,7 @@ export default {
   order: 20,
   title: 'Standard MIDI File format: read and write',
   description: 'The Standard MIDI File format byte by byte: MThd/MTrk chunks, formats 0–2, PPQ and SMPTE division, VLQ delta times, meta events, and a tested reader/writer.',
-  updated: '2026-12-05',
+  updated: '2026-12-06',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
   related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/', '/tools/midi-compare/'],
   content: `<h1>Standard MIDI File format</h1>
@@ -36,7 +36,8 @@ export default {
 83 60 80 3C 00         Note Off after 480 ticks
 00 FF 2F 00            End of Track</code></pre>
 <p>The first line is the header: <code>MThd</code>, length 6, format 0, one track, and division <code>01 E0</code> = 480 ticks per quarter note. The track chunk is <code>MTrk</code> with a length of <code>0x14</code> = 20 bytes, which counts everything after the length field. Each event starts with a <em>delta time</em>: the number of ticks since the previous event. The two bytes <code>83 60</code> encode 480 as <code>(3 × 128) + 96</code>. The high bit of <code>83</code> says another byte follows. At 120 BPM, 480 ticks is half a second, so the note lasts exactly one beat. The whole file is 42 bytes.</p>
-<p>To add a sixteenth-note rest before the first note, replace its delta <code>00</code> with <code>78</code> (120 ticks). Both deltas occupy one byte, so the track length stays the same. If an edit adds bytes, recalculate the track chunk length before saving. This exact file is available as <code>middle-c-one-beat.mid</code> on the <a href="/midi-test-files/">MIDI test files</a> page. Open it in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> to see each field labelled.</p>
+<p>To add a sixteenth-note rest before the first note, replace its delta <code>00</code> with <code>78</code> (120 ticks). Both deltas occupy one byte, so the track length stays the same. If an edit adds bytes, recalculate the track chunk length before saving.</p>
+<p><a href="/tools/midi-file-analyzer/?example=middle-c-one-beat.mid">Inspect this exact file in the MIDI analyzer</a> to see its header, track and event bytes labelled, or <a href="/tools/midi-player/?example=middle-c-one-beat.mid">hear the one-beat example in the MIDI player</a>. The <a href="/midi-test-files/#middle-c-one-beat">MIDI test files page</a> has the downloadable file.</p>
 
 <h2 id="chunks">Chunk layout</h2>
 <figure><table>

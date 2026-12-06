@@ -184,11 +184,12 @@ export default {
   order: 100,
   title: 'MusicXML basics: a tutorial with example files',
   description: 'Learn MusicXML by example: score-partwise structure, divisions, chords, ties, voices, repeats, transposing and drum parts, with sample files and MIDI converters.',
-  updated: '2026-12-05',
+  updated: '2026-12-06',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
   related: ['/tools/musicxml-validator/', '/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
   content: `<h1>MusicXML basics for programmers</h1>
 <p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
+<p>Have a file that will not open? Start with the <a href="/tools/musicxml-validator/">MusicXML validator</a> for XML and schema errors. If the file opens but has extra rests or uneven bars, use the <a href="/tools/musicxml-measure-checker/">measure duration checker</a>. To follow along without your own file, <a href="#samples">download the example scores</a>.</p>
 
 <h2 id="skeleton">A complete score-partwise document</h2>
 <p>The <code>score-partwise</code> layout lists parts, and each part contains its measures. (The rarer <code>score-timewise</code> layout nests the other way.) This is a minimal valid file, one measure with a whole-note middle C:</p>

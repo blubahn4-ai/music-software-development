@@ -10,7 +10,7 @@
 // synthetic total; real counts are never readable over HTTP.
 // Free-tier guard: at most USAGE_DAILY_CAP beacons (default 20,000) are stored per UTC day, test counts included.
 // Each stored beacon writes a few D1 rows (a counter row, a usage row and their keys), so the cap keeps writes well
-// under the D1 Free plan's 100,000 rows written per day, and the counter can never grow into paid usage.
+// under the D1 Free plan's 100,000 rows written per day. This cap does not limit queries or Worker requests.
 import { parseUsage } from '../../src/usage-schema.mjs';
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS tool_usage (
