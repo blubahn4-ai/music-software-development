@@ -53,9 +53,21 @@ jobs:
         run: npx playwright install --with-deps webkit
       - name: Check the local build in WebKit
         if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'build')
+        env:
+          SCREENSHOT_DIR: browser-check-screenshots
         run: |
           npm run build
           node scripts/browser-check.mjs dist
       - name: Check production in WebKit
         if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.target == 'production')
+        env:
+          SCREENSHOT_DIR: browser-check-screenshots
         run: node scripts/browser-check.mjs https://music-software-development.com
+      - name: Screenshots of failing pages
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check-screenshots
+          path: browser-check-screenshots
+          retention-days: 7
+          if-no-files-found: ignore

@@ -8,7 +8,7 @@
 // pages are loaded, built-in samples are opened and files are downloaded to a temporary folder. Usage beacons are
 // sent with X-Usage-Test: 1 so they are stored as synthetic, never as visitors. Exit code 1 if any check fails.
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, statSync, readdirSync, appendFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs';
 import { join, extname, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
@@ -70,11 +70,20 @@ for (const [label, profile] of profiles) {
     const page = await open(path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await page.evaluate(axeSource);
-    const violations = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id} ${v.nodes.length}: ${v.nodes[0].target.join(' ')}`));
+    // For contrast, include the colours axe measured, so an engine difference can be told apart from a real defect.
+    const violations = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => {
+      const d = v.nodes[0].any?.[0]?.data;
+      return `${v.id} ${v.nodes.length}: ${v.nodes[0].target.join(' ')}${d?.fgColor ? ` (fg ${d.fgColor} on bg ${d.bgColor}, ${d.contrastRatio}:1)` : ''}`;
+    }));
     let action = '';
     const sample = await page.$('main button[id$="-sample"]:not([disabled])');
     if (sample) { action = ` + ${await sample.getAttribute('id')}`; await sample.click(); await page.waitForTimeout(1200); }
-    ok(`${label} ${path}${action}`, page.status === 200 && !page.errors.length && overflow <= 0 && !violations.length,
+    const pass = page.status === 200 && !page.errors.length && overflow <= 0 && !violations.length;
+    if (!pass && process.env.SCREENSHOT_DIR) {
+      mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, `${label}${path}`.replace(/[^a-z0-9]+/gi, '-') + '.png'), fullPage: false });
+    }
+    ok(`${label} ${path}${action}`, pass,
       [page.status !== 200 && `HTTP ${page.status}`, page.errors.join(' | '), overflow > 0 && `overflow ${overflow}px`, violations.join(' ; ')].filter(Boolean).join(' || '));
     await page.close();
   }
