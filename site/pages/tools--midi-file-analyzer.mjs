@@ -39,6 +39,7 @@ export default {
 <input id="mfa-file" type="file" accept=".mid,.midi,.rmi,.kar,audio/midi,audio/x-midi">
 <p>You can also drag a file onto this box.</p>
 <button type="button" id="mfa-sample">Load a sample file</button>
+<p><a href="/tools/midi-player/?example=middle-c-one-beat.mid">Try a one-beat example in the MIDI player</a>.</p>
 <details class="mfa-paste"><summary>Or paste the bytes (hex or Base64)</summary>
 <label for="mfa-paste">MIDI file bytes as hex (<code>4D 54 68 64 …</code>) or Base64 (<code>TVRoZ…</code>, with or without a <code>data:</code> prefix)</label>
 <textarea id="mfa-paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
@@ -49,7 +50,7 @@ export default {
 <div id="mfa-error" class="mfa-error" role="alert"></div>
 <noscript><p>This analyzer needs JavaScript, which runs only in your browser.</p></noscript>
 <div id="mfa-results" hidden>
-<h2>Summary</h2>
+<h2 id="mfa-summary-heading">Summary</h2>
 <dl id="mfa-summary" class="mfa-summary"></dl>
 <h2>File structure</h2>
 <p>Header bytes: <code id="mfa-header-hex"></code></p>
