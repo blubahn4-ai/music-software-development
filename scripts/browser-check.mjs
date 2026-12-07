@@ -173,6 +173,20 @@ for (const [label, profile] of profiles) {
   ok(`${label} player flow: no page errors`, !player.errors.length, player.errors.join(' | '));
   await player.close();
 
+  const midiGuide = await open('/midi-files/');
+  await midiGuide.click('main a[href="/tools/midi-player/?example=middle-c-one-beat.mid"]');
+  await midiGuide.waitForSelector('#mp-ui:not([hidden])');
+  ok(`${label} guide: opens the first example in the player`, /middle-c-one-beat\.mid/.test(await midiGuide.textContent('#mp-status')));
+  await midiGuide.close();
+
+  const analyzer = await open('/tools/midi-file-analyzer/');
+  await analyzer.click('#mfa-sample');
+  await analyzer.waitForSelector('#mfa-results:not([hidden])');
+  await analyzer.click('#mfa-results a.handoff-play');
+  await analyzer.waitForSelector('#mp-ui:not([hidden])');
+  ok(`${label} analyzer: hands the analyzed sample to the player`, /sample-song\.mid/.test(await analyzer.textContent('#mp-status')));
+  await analyzer.close();
+
   // Stuck note fixer: from the analyzer's check, repair, download a valid file.
   const fixer = await open('/tools/midi-file-analyzer/?example=stuck-notes-sample.mid');
   await fixer.waitForSelector('#mfa-results:not([hidden])');

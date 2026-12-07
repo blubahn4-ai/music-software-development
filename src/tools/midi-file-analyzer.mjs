@@ -5,7 +5,7 @@ import {
   textMeta, timeSignatureMeta, writeSmf,
 } from '../lib/smf.mjs';
 import { track } from '../usage.mjs';
-import { takeFile, sendFile } from './handoff.mjs';
+import { addPlayResultLink, takeFile, sendFile } from './handoff.mjs';
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const PAGE_SIZE = 500;
@@ -578,6 +578,10 @@ function initAnalyzer(root) {
   let current = null;
   let filtered = [];
   let shown = 0;
+  const playFile = addPlayResultLink($('mfa-summary-heading'), () => current && {
+    bytes: current.bytes,
+    name: current.fileName,
+  });
 
   function renderSummary(fileName, size, a) {
     const dl = $('mfa-summary');
@@ -718,7 +722,8 @@ function initAnalyzer(root) {
     try {
       const smf = parseSmf(bytes);
       const analysis = analyze(smf);
-      current = { smf, analysis, fileName };
+      current = { smf, analysis, fileName, bytes };
+      playFile.textContent = 'Play this file in the MIDI player';
       renderSummary(fileName, bytes.length, analysis);
       renderChunks(bytes, smf);
       renderStuck(smf, bytes, fileName);
