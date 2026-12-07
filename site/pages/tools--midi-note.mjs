@@ -13,7 +13,7 @@ export default {
   title: "MIDI note number chart and frequency calculator",
   description: "Convert MIDI note numbers 0–127 to note names and A440 frequencies, hear any note, and see the full chart with hex values and piano key numbers.",
   updated: "2026-12-04",
-  card: { rank: 1, name: "MIDI note calculator", summary: "Convert MIDI note numbers into pitches and frequencies, then hear the result." },
+  card: { rank: 4, name: "MIDI note calculator", summary: "Convert MIDI note numbers into pitches and frequencies, then hear the result." },
   related: ['/midi-messages/', '/tools/chord-identifier/', '/tools/pitch-bend-calculator/', '/tools/midi-chord-generator/'],
   scripts: ['/assets/tools.mjs'],
   styles: ['/assets/tools/calculators.css'],

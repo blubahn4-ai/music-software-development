@@ -16,7 +16,8 @@ import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
-const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+// AXE=off skips axe for a quick local run where axe-core is not installed; CI always runs it.
+const axeSource = process.env.AXE === 'off' ? 'window.axe = { run: async () => ({ violations: [] }) };' : readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const engineName = process.env.BROWSER || 'webkit';
 const engine = playwright[engineName];
 const target = process.argv[2] || 'dist';
@@ -79,7 +80,8 @@ if (/^https?:\/\//.test(target)) {
   paths = walk(root).map((f) => `/${relative(root, f).replace(/\\/g, '/').replace(/index\.html$/, '')}`).sort();
 }
 
-const browser = await engine.launch();
+// BROWSER_PATH: use an installed browser binary (for example Google Chrome) instead of Playwright's download.
+const browser = await engine.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {});
 const profiles = [['iPhone 13', playwright.devices['iPhone 13']], ['Desktop 1280', { viewport: { width: 1280, height: 900 } }]];
 for (const [label, profile] of profiles) {
   const context = await browser.newContext({ ...profile, acceptDownloads: true });
@@ -172,6 +174,74 @@ for (const [label, profile] of profiles) {
   }
   ok(`${label} player flow: no page errors`, !player.errors.length, player.errors.join(' | '));
   await player.close();
+
+
+  // Player: demo songs, parts mixer, falling-notes view, shortcuts, full screen and touch.
+  const demo = await open('/tools/midi-player/');
+  await demo.click('button[data-demo="demo-bach-prelude-in-c.mid"]');
+  await demo.waitForSelector('#mp-ui:not([hidden])');
+  const parts = await demo.$$eval('#mp-channels li strong', (els) => els.map((e) => e.textContent));
+  ok(`${label} player demo: two hands as separate parts`, parts.join('|') === 'Right hand|Left hand', parts.join('|'));
+  ok(`${label} player demo: opens in the falling-notes view`, (await demo.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /^Falling notes of 181 notes/.test(await demo.getAttribute('#mp-roll', 'aria-label')), await demo.getAttribute('#mp-roll', 'aria-label'));
+  const painted = () => demo.evaluate(() => {
+    const c = document.getElementById('mp-roll');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const colours = new Set();
+    for (let i = 0; i < d.length; i += 4 * 97) colours.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return colours.size;
+  });
+  ok(`${label} player demo: falling notes and keyboard are drawn`, (await painted()) > 4, `${await painted()} colours sampled`);
+  await demo.click('#mp-channels li:nth-child(2) button:has-text("Solo")');
+  ok(`${label} player mixer: solo one hand silences the other`, await demo.$eval('#mp-channels li:nth-child(1)', (li) => li.classList.contains('is-silent')));
+  ok(`${label} player mixer: each part has a labelled volume slider`, (await demo.$$('#mp-channels li label.mp-part-volume input[type="range"]')).length === 2);
+  await demo.click('h1');
+  const key = async (k) => { await demo.keyboard.press(k); await demo.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  await key('v');
+  ok(`${label} player shortcut: V switches to the piano roll`, (await demo.getAttribute('#mp-view-roll', 'aria-pressed')) === 'true');
+  await key('ArrowRight');
+  await key('ArrowRight');
+  ok(`${label} player shortcut: → moves forward 5 s`, Math.abs(secs(await demo.textContent('#mp-time')) - 10) < 0.2, await demo.textContent('#mp-time'));
+  await key('Shift+ArrowLeft');
+  ok(`${label} player shortcut: Shift+← goes to a bar line`, Math.abs(secs(await demo.textContent('#mp-time')) - 7.27) < 0.1, await demo.textContent('#mp-time'));
+  await key('[');
+  await key('ArrowRight');
+  await key(']');
+  ok(`${label} player shortcut: [ and ] set a loop`, /^Loop on: 0:07\.3 \(bar 3\)/.test(await demo.textContent('#mp-loop-status')), await demo.textContent('#mp-loop-status'));
+  await key('Shift+Period');
+  ok(`${label} player shortcut: > speeds up`, (await demo.$eval('#mp-speed', (s) => s.value)) === '1.1');
+  await demo.click('#mp-full');
+  ok(`${label} player: full screen fills the screen`, await demo.$eval('#mp-stage', (s) => {
+    const r = s.getBoundingClientRect();
+    return s.classList.contains('is-full') && r.height >= window.innerHeight - 2 && document.getElementById('mp-roll').getBoundingClientRect().height > window.innerHeight * 0.5;
+  }), await demo.$eval('#mp-stage', (s) => `${s.className} ${Math.round(s.getBoundingClientRect().height)}/${window.innerHeight}`));
+  await demo.click('#mp-full');
+  ok(`${label} player: full screen closes again`, await demo.$eval('#mp-stage', (s) => !s.classList.contains('is-full') && !document.documentElement.classList.contains('mp-locked')));
+  if (profile.hasTouch) {
+    await demo.$eval('#mp-roll', (c) => c.scrollIntoView({ block: 'center' }));
+    const box = await demo.$eval('#mp-roll', (c) => { const r = c.getBoundingClientRect(); return { x: r.left + r.width * 0.75, y: r.top + r.height / 2 }; });
+    const before = secs(await demo.textContent('#mp-time'));
+    await demo.touchscreen.tap(box.x, box.y);
+    await demo.waitForTimeout(150);
+    const after = secs(await demo.textContent('#mp-time'));
+    ok(`${label} player touch: tapping the roll moves the playhead`, after !== before, `${before} → ${after}`);
+  }
+  await demo.click('button[data-demo="demo-ode-to-joy-band.mid"]');
+  await demo.waitForFunction(() => /^Loaded demo-ode-to-joy-band\.mid/.test(document.getElementById('mp-status').textContent));
+  const band = await demo.$$eval('#mp-channels li', (lis) => lis.map((li) => li.querySelector('.mp-part-detail').textContent.split(' · ')[0]));
+  ok(`${label} player demo: band instruments identified`, band.join('|') === 'Flute|String Ensemble 1|Electric Bass (finger)|Drum kit', band.join('|'));
+  await demo.click('#mp-channels li:nth-child(4) button:has-text("Mute")');
+  const bandWav = await Promise.all([demo.waitForEvent('download', { timeout: 30000 }), demo.click('#mp-wav')]).then(([d]) => d.suggestedFilename(), (e) => `none: ${e.message.split('\n')[0]}`);
+  ok(`${label} player: WAV of the band without drums`, bandWav === 'demo-ode-to-joy-band.wav' && /of 4 part|3 of 4|Saved/.test(await demo.textContent('#mp-wav-status')), `${bandWav}: ${await demo.textContent('#mp-wav-status')}`);
+  const overflow = await demo.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  ok(`${label} player: no sideways scrolling with a song loaded`, overflow <= 0, `${overflow}px`);
+  const small = await demo.$$eval('#mp button, #mp input[type="range"], #mp select, #mp summary', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent.trim()).slice(0, 5));
+  ok(`${label} player: controls at least 44 px high`, !small.length, small.join(', '));
+  const deep = await open('/tools/midi-player/?example=demo-fur-elise.mid&view=falling');
+  await deep.waitForSelector('#mp-ui:not([hidden])');
+  ok(`${label} player deep link: demo in the falling-notes view`, (await deep.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /sustain pedal holds 30 notes/.test(await deep.textContent('#mp-info')), await deep.textContent('#mp-info'));
+  ok(`${label} player demo flows: no page errors`, !demo.errors.length && !deep.errors.length, [...demo.errors, ...deep.errors].join(' | '));
+  await deep.close();
+  await demo.close();
 
   const midiGuide = await open('/midi-files/');
   await midiGuide.click('main a[href="/tools/midi-player/?example=middle-c-one-beat.mid"]');

@@ -106,6 +106,8 @@ export class PreviewSynth {
     this.limiter.ratio.value = 8;
     this.master.connect(this.limiter).connect(context.destination);
     this.run = null;
+    this.parts = new Map(); // part key → GainNode inside the current run
+    this.partVolumes = new Map(); // part key → 0–1.5, kept across runs
     this.voices = [];
     this.stolen = 0;
     const length = Math.floor(context.sampleRate * 0.8);
@@ -122,7 +124,28 @@ export class PreviewSynth {
     this.stopRun();
     this.run = this.context.createGain();
     this.run.connect(this.master);
+    this.parts = new Map();
     this.stolen = 0;
+  }
+
+  /** Volume for one part (a track and channel), 0 to 1.5 (1 is unchanged). Applies at once to sounding notes. */
+  setPartVolume(part, value) {
+    const v = Math.max(0, Math.min(1.5, Number(value) || 0));
+    this.partVolumes.set(part, v);
+    this.parts.get(part)?.gain.setTargetAtTime(v, this.context.currentTime, 0.02);
+  }
+
+  /** The node a note connects to: its part's gain inside the current run, or the run itself for notes without a part. */
+  #destination(note) {
+    if (note.part === undefined) return this.run;
+    let node = this.parts.get(note.part);
+    if (!node) {
+      node = this.context.createGain();
+      node.gain.value = this.partVolumes.get(note.part) ?? 1;
+      node.connect(this.run);
+      this.parts.set(note.part, node);
+    }
+    return node;
   }
 
   /** Silences immediately: disconnects the run's gain node and cancels every scheduled source. */
@@ -136,6 +159,7 @@ export class PreviewSynth {
       }
     }
     this.run = null;
+    this.parts = new Map();
     this.voices = [];
   }
 
@@ -155,7 +179,7 @@ export class PreviewSynth {
     });
   }
 
-  #admit(start, end, channel, source, gain) {
+  #admit(start, end, note, source, gain) {
     const now = this.context.currentTime;
     this.voices = this.voices.filter((v) => v.end > now);
     const victim = pickVoiceToSteal(this.voices, start, MAX_VOICES);
@@ -170,7 +194,7 @@ export class PreviewSynth {
       }
       this.voices.splice(this.voices.indexOf(victim), 1);
     }
-    this.voices.push({ start, end, channel, source, gain });
+    this.voices.push({ start, end, channel: note.channel, part: note.part, source, gain });
   }
 
   /** Schedules one note. `when` and `until` are AudioContext times; `note` is an extractNotes() note. */
@@ -181,7 +205,7 @@ export class PreviewSynth {
     const off = Math.max(until, when + MIN_LENGTH);
     const end = off + RELEASE * 4;
     const sound = waveformFor(note.program);
-    const peak = velocityGain(note.velocity) * sound.level;
+    const peak = velocityGain(note.velocity) * sound.level * (note.level ?? 1);
     const osc = ctx.createOscillator();
     osc.type = sound.type;
     osc.frequency.value = midiToHz(note.pitch);
@@ -197,16 +221,16 @@ export class PreviewSynth {
       filter.frequency.value = Math.min(9000, midiToHz(note.pitch) * sound.filter);
       head = osc.connect(filter);
     }
-    head.connect(gain).connect(this.run);
+    head.connect(gain).connect(this.#destination(note));
     osc.start(when);
     osc.stop(end);
-    this.#admit(when, end, note.channel, osc, gain);
+    this.#admit(when, end, note, osc, gain);
   }
 
   #drum(note, when) {
     const ctx = this.context;
     const voice = drumVoice(note.pitch);
-    const peak = velocityGain(note.velocity) * 1.6;
+    const peak = velocityGain(note.velocity) * 1.6 * (note.level ?? 1);
     const end = when + voice.duration + 0.02;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, when);
@@ -239,9 +263,9 @@ export class PreviewSynth {
       }
       source.connect(filter).connect(gain);
     }
-    gain.connect(this.run);
+    gain.connect(this.#destination(note));
     source.start(when);
     source.stop(end);
-    this.#admit(when, end, 9, source, gain);
+    this.#admit(when, end, note, source, gain);
   }
 }

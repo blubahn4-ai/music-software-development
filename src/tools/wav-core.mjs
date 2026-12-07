@@ -42,12 +42,17 @@ export function encodeWav(channels, sampleRate) {
 }
 // #endregion wav
 
-/** Which notes to render and how long the file is. `include(channel)` mirrors the player's mute and solo. */
-export function planRender(song, include = () => true) {
-  const notes = song.notes.filter((n) => include(n.channel));
-  const end = Math.max(song.duration, ...notes.map((n) => n.end), 0);
+/**
+ * Which notes to render and how long the file is. `include(channel, note)` mirrors the player's mute and solo.
+ * Notes sound until `soundEnd` (sustain pedal) when the song has it and `pedal` is not false.
+ */
+export function planRender(song, include = () => true, pedal = true) {
+  const notes = song.notes.filter((n) => include(n.channel, n));
+  const until = (n) => (pedal && n.soundEnd !== undefined ? n.soundEnd : n.end);
+  let end = Math.max(song.duration, 0);
+  for (const n of notes) if (until(n) > end) end = until(n);
   const seconds = Math.min(MAX_SECONDS, end + TAIL_SECONDS);
-  return { notes: notes.filter((n) => n.start < MAX_SECONDS), seconds, truncated: end + TAIL_SECONDS > MAX_SECONDS };
+  return { notes: notes.filter((n) => n.start < MAX_SECONDS), seconds, truncated: end + TAIL_SECONDS > MAX_SECONDS, until };
 }
 
 /** Scales the samples so the loudest peak sits at `target` (about −1 dBFS). Returns the gain applied. */
@@ -61,13 +66,14 @@ export function normalize(samples, target = 0.89) {
 }
 
 /** Renders a prepareSong() result to WAV bytes. Mono, because the preview synth has no panning. */
-export async function renderSong(song, { sampleRate = 44100, include, OfflineContext = globalThis.OfflineAudioContext } = {}) {
+export async function renderSong(song, { sampleRate = 44100, include, pedal = true, volumes, OfflineContext = globalThis.OfflineAudioContext } = {}) {
   if (!OfflineContext) throw new Error('This browser cannot render audio offline.');
-  const plan = planRender(song, include);
+  const plan = planRender(song, include, pedal);
   const ctx = new OfflineContext(1, Math.max(1, Math.ceil(plan.seconds * sampleRate)), sampleRate);
   const synth = new PreviewSynth(ctx);
+  for (const [part, v] of volumes ?? []) synth.setPartVolume(part, v);
   synth.startRun();
-  for (const n of plan.notes) synth.play(n, n.start, n.end);
+  for (const n of plan.notes) synth.play(n, n.start, plan.until(n));
   const buffer = await ctx.startRendering();
   const samples = buffer.getChannelData(0);
   normalize(samples);

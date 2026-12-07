@@ -53,7 +53,7 @@ test('player practice: transposition never moves drums or leaves the MIDI range'
   assert.equal(soundingPitch({ pitch: 125, channel: 0 }, 5), null);
   assert.equal(soundingPitch({ pitch: 2, channel: 0 }, -5), null);
   assert.equal(soundingPitch({ pitch: 60, channel: 0 }, 0), 60);
-  assert.ok(SPEEDS.includes(1) && Math.min(...SPEEDS) === 0.5 && TRANSPOSE_RANGE === 12);
+  assert.ok(SPEEDS.includes(1) && Math.min(...SPEEDS) === 0.25 && TRANSPOSE_RANGE === 12);
 });
 
 test('player practice: bar snapping, loop ranges and bar labels', () => {

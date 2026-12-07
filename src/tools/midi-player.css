@@ -39,7 +39,9 @@
   accent-color: var(--accent);
 }
 .mp-roll-wrap { border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; background: #14131f; }
-#mp-roll { display: block; width: 100%; height: 360px; cursor: pointer; touch-action: pan-y; }
+/* pan-y: the page still scrolls vertically over the canvas; sideways drags and pinches go to the player. */
+#mp-roll { display: block; width: 100%; height: 360px; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.mp-stage.is-falling #mp-roll { height: 420px; }
 .mp-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: .6rem 1.2rem; align-items: end; margin-top: .8rem; }
 .mp-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .mp-check label { display: inline; margin: 0; }
@@ -56,6 +58,7 @@
 .mp-toggle[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 @media (max-width: 650px) {
   #mp-roll { height: 280px; }
+  .mp-stage.is-falling #mp-roll { height: 340px; }
 }
 .mp-export { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; margin-top: .9rem; }
 .mp-export button { margin: 0; }
@@ -75,3 +78,48 @@
 .handoff-links { margin: .3rem 0; padding-left: 1.2rem; display: grid; gap: .2rem; }
 .handoff-links li { overflow-wrap: anywhere; }
 .handoff-links a { display: inline-block; padding: .35rem 0; min-height: 44px; line-height: 1.9; }
+/* Demo songs, transport extras and the view switch. */
+.mp-demos { display: grid; gap: .4rem; }
+.mp-demos-label { margin: .3rem 0 0; }
+.mp-demo-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mp-demo { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin: 0; }
+.mp-transport button { margin: 0; }
+.mp-icon { min-width: 4rem !important; }
+.mp-view-switch { display: inline-flex; gap: 0; }
+.mp-view-switch .mp-toggle { border-radius: 0; min-width: 0; }
+.mp-view-switch .mp-toggle:first-child { border-radius: .45rem 0 0 .45rem; }
+.mp-view-switch .mp-toggle:last-child { border-radius: 0 .45rem .45rem 0; border-left: 0; }
+.mp-channels li { row-gap: .2rem; }
+.mp-channel-name { display: grid; gap: .1rem; }
+.mp-part-detail { color: var(--muted); font-size: .9rem; }
+.mp-part-volume { flex: 1 1 9rem; min-width: 8rem; max-width: 15rem; display: flex; align-items: center; gap: .5rem; }
+.mp-part-volume-text { font-size: .9rem; color: var(--muted); }
+.mp-part-volume input[type="range"] { flex: 1 1 auto; min-width: 0; }
+.mp-keys { margin-top: 1rem; border: 1px solid var(--line); border-radius: .7rem; padding: .2rem 1rem; }
+.mp-keys summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.mp-keys dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: .4rem 0; }
+.mp-keys dt, .mp-keys dd { margin: 0; }
+.mp-keys kbd { font: inherit; font-size: .92rem; background: var(--paper); border: 1px solid var(--line); border-radius: .3rem; padding: .05rem .4rem; white-space: nowrap; }
+/* Full screen: the stage (transport, position and canvas) fills the screen; the canvas takes the remaining height. */
+.mp-stage.is-full { display: flex; flex-direction: column; gap: .4rem; background: var(--paper); padding: .6rem; box-sizing: border-box; width: 100%; height: 100%; }
+.mp-stage.is-full .mp-roll-wrap { flex: 1 1 auto; min-height: 0; }
+.mp-stage.is-full #mp-roll, .mp-stage.is-full.is-falling #mp-roll { height: 100%; touch-action: none; }
+.mp-stage.is-full .mp-seek { margin: 0; }
+.mp-stage.is-full .mp-seek label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.mp-stage.is-full .mp-transport { gap: .4rem .5rem; }
+.mp-stage.is-full .mp-time { flex: 0 1 auto; order: 0; }
+.mp-stage.is-expanded {
+  position: fixed; inset: 0; z-index: 1000;
+  height: 100vh; height: 100dvh;
+  padding: max(.6rem, env(safe-area-inset-top)) max(.6rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.6rem, env(safe-area-inset-left));
+}
+html.mp-locked, html.mp-locked body { overflow: hidden; }
+@media (max-width: 650px) {
+  .mp-transport { gap: .5rem; }
+  .mp-transport button { min-width: 0; padding-inline: .7rem; }
+  .mp-time { flex: 1 1 100%; order: 5; }
+  .mp-part-volume { max-width: none; }
+}
+/* Outlined buttons keep readable text on hover (the theme's hover colour is meant for filled buttons). */
+.mp .mp-toggle:enabled:hover, .mp .mp-secondary:enabled:hover, .mp .mp-demo:enabled:hover { background: #2c2a44; border-color: var(--accent); color: var(--accent); }
+.mp .mp-toggle[aria-pressed="true"]:enabled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--paper); }

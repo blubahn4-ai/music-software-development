@@ -8,9 +8,9 @@ When a visitor uses a tool, the page sends one small beacon with exactly three f
 
 | Field | Values |
 | --- | --- |
-| `tool` | one of 16 tool names (`musicxml-validator`, `midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
-| `action` | `load` (a file was opened), `run` (a result was produced), `play` (audio started; once per loaded song in the player), `download` (a file was saved), `error` (the tool could not finish) |
-| `source` | `sample` (built-in sample), `example` (a linked test file), `file` (the visitor's own file), `handoff` (a file passed from another tool on this site in the same tab, see `src/tools/handoff.mjs`), `none` |
+| `tool` | one of 17 tool names (`midi-stuck-note-fixer`, `musicxml-validator`, `midi-player`, `midi-file-analyzer`, `midi-compare`, `midi-cleanup`, `midi-to-wav`, `midi-tempo-changer`, `midi-track-splitter`, `midi-format-converter`, `midi-to-musicxml`, `musicxml-to-midi`, `musicxml-measure-checker`, `midi-transposer`, `midi-chord-generator`, `step-sequencer`, `metronome`) |
+| `action` | `load` (a file was opened), `run` (a result was produced), `play` (audio started; once per loaded song in the player), `download` (a file was saved), `error` (the tool could not finish). MIDI player feature use, each at most once per page view and never with its value: `falling-notes`, `fullscreen`, `loop`, `speed`, `transpose`, `mixer` (mute, solo or a part's volume), `shortcut` (a keyboard shortcut other than Space), `touch` (drag or pinch on the canvas) |
+| `source` | `sample` (built-in sample), `demo` (a built-in demo song in the player), `example` (a linked test file), `file` (the visitor's own file), `handoff` (a file passed from another tool on this site in the same tab, see `src/tools/handoff.mjs`), `none` |
 
 The Pages Function `functions/api/usage.js` validates the beacon against `src/usage-schema.mjs` and adds 1 to a daily total: `(day, tool, action, source, test) → count`. `test` is 0 for every real visitor (see *Synthetic test counts* below).
 

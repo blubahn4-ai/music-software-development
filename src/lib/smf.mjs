@@ -395,6 +395,8 @@ export const tempoMeta = (bpm) => {
   return metaBytes(0x51, [us >> 16, (us >> 8) & 0xff, us & 0xff]);
 };
 export const timeSignatureMeta = (numerator, denominator) => metaBytes(0x58, [numerator, Math.log2(denominator), 24, 8]);
+/** Key signature: `sharps` from -7 (seven flats) to 7 (seven sharps), `minor` 0 for major or 1 for minor. */
+export const keySignatureMeta = (sharps, minor = 0) => metaBytes(0x59, [sharps & 0xff, minor ? 1 : 0]);
 export const textMeta = (type, text) => metaBytes(type, Array.from(new TextEncoder().encode(text)));
 
 /** Re-creates the bytes of a parsed event (without delta). Used to write a modified parse back out. */

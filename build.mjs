@@ -1,8 +1,10 @@
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Modules whose default export lists generated downloads: [{ file, bytes }]. */
-export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs'];
+export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs', './site/demo-songs.mjs'];
 
 export const origin = 'https://music-software-development.com';
 export const SITE_NAME = 'Music Software Development';
@@ -101,6 +103,7 @@ function structuredData(page) {
       operatingSystem: 'Any',
       browserRequirements: 'Requires JavaScript. Files are processed locally in the browser.',
       isAccessibleForFree: true,
+      ...(page.features?.length ? { featureList: page.features } : {}),
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       publisher,
     });
@@ -115,6 +118,32 @@ function structuredData(page) {
   }
   // JSON-LD is data, not script: it is not executed, so the CSP's script rules do not apply to it.
   return blocks.map((b) => '<script type="application/ld+json">' + JSON.stringify(b).replace(/</g, '\\u003c') + '</script>').join('');
+}
+
+const IMPORT_RE = /(?:^|[;\n])\s*(?:import|export)\s+(?:[^'";]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
+const graphCache = new Map();
+/**
+ * Every module a page script imports statically, directly or not, as /assets/ URLs (the entry itself excluded).
+ * Emitted as <link rel="modulepreload"> so the browser fetches the whole graph at once instead of level by level.
+ */
+export function moduleDependencies(entry) {
+  if (graphCache.has(entry)) return graphCache.get(entry);
+  const seen = new Set();
+  const visit = (url) => {
+    const file = 'src/' + url.slice('/assets/'.length);
+    if (!url.startsWith('/assets/') || !existsSync(file)) return;
+    for (const m of readFileSync(file, 'utf8').matchAll(IMPORT_RE)) {
+      const dep = posix.normalize(posix.join(posix.dirname(url), m[1]));
+      if (dep !== entry && !seen.has(dep) && existsSync('src/' + dep.slice('/assets/'.length))) {
+        seen.add(dep);
+        visit(dep);
+      }
+    }
+  };
+  visit(entry);
+  const list = [...seen].sort();
+  graphCache.set(entry, list);
+  return list;
 }
 
 export function renderPage(page, pages, { indexable }) {
@@ -150,10 +179,11 @@ export function renderPage(page, pages, { indexable }) {
       '</ul></aside>'
     : '';
   const scripts = (page.scripts ?? []).map((src) => '<script type="module" src="' + src + '"></script>').join('');
+  const preloads = [...new Set((page.scripts ?? []).flatMap(moduleDependencies))].map((href) => '<link rel="modulepreload" href="' + href + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
     '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
-    (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + (missing ? '' : structuredData(page)) +
+    (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + preloads + (missing ? '' : structuredData(page)) +
     '</head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
     '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';

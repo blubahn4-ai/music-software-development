@@ -9,9 +9,18 @@ export const TOOLS = new Set([
   'midi-chord-generator', 'step-sequencer', 'metronome', 'midi-cleanup', 'musicxml-validator', 'midi-stuck-note-fixer',
 ]);
 /** load: a file was opened; run: the tool produced a result; play: audio started; download: a file was saved; error: the tool could not finish. */
-export const ACTIONS = new Set(['load', 'run', 'play', 'download', 'error']);
-/** Where the input came from, without saying what it was: a built-in sample, a linked test file, or the visitor's own file. */
-export const SOURCES = new Set(['sample', 'example', 'file', 'handoff', 'none']);
+export const CORE_ACTIONS = ['load', 'run', 'play', 'download', 'error'];
+/**
+ * Feature use, counted at most once per page view (the MIDI player): which controls people actually reach for.
+ * Only the fact that a control was used is sent, never its value (no speeds, keys, file details or positions).
+ */
+export const FEATURE_ACTIONS = ['falling-notes', 'fullscreen', 'loop', 'speed', 'transpose', 'mixer', 'shortcut', 'touch'];
+export const ACTIONS = new Set([...CORE_ACTIONS, ...FEATURE_ACTIONS]);
+/**
+ * Where the input came from, without saying what it was: a built-in sample, a linked test file, a built-in demo
+ * song, the visitor's own file, or a file handed over from another tool on this site.
+ */
+export const SOURCES = new Set(['sample', 'example', 'demo', 'file', 'handoff', 'none']);
 
 /** Validates a beacon body. Returns { tool, action, source } or null. */
 export function parseUsage(text) {
