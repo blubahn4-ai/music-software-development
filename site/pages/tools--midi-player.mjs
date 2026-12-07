@@ -4,8 +4,8 @@ export default {
   order: 54,
   title: 'MIDI player online with piano roll',
   description:
-    'Play MIDI files online with a scrolling piano roll. Slow down, loop a passage, transpose, mute or solo channels and save as WAV. Free; nothing is uploaded.',
-  updated: '2026-12-05',
+    'Play MIDI files online for free without an account. Follow the piano roll, slow down or loop a passage, and export selected channels to WAV. Files stay on your device.',
+  updated: '2026-12-07',
   card: {
     rank: 4,
     name: 'MIDI player with piano roll',
@@ -15,7 +15,7 @@ export default {
   scripts: ['/assets/tools/midi-player.mjs'],
   styles: ['/assets/tools/midi-player.css'],
   content: `<h1>MIDI player with piano roll</h1>
-<p>Open a Standard MIDI File (.mid) to see every note on a piano roll and hear it played back, or press <strong>Load the sample song</strong> to try it right away. The file is decoded and played on your device; it is never uploaded. The sound comes from a small built-in preview synth made of plain oscillators and noise bursts, so it shows you the notes, timing and dynamics, not the General MIDI instrument sounds a sound module or DAW would use.</p>
+<p>Play a MIDI file online for free, with no account or upload. Choose a .mid or .midi file or select <strong>Load the sample song</strong>, then press <strong>Play</strong>. The piano roll shows each note as the built-in synth plays it on your device.</p>
 <section class="tool mp" id="mp" aria-label="MIDI player">
 <div class="mp-drop" id="mp-drop">
 <label for="mp-file">Open a MIDI file (.mid, .midi or .rmi)</label>
@@ -47,7 +47,7 @@ export default {
 <div class="mp-practice-row"><div class="mp-check"><input id="mp-loop" type="checkbox" disabled><label for="mp-loop">Loop between start and end</label></div>
 <div class="mp-check"><input id="mp-snap" type="checkbox" checked><label for="mp-snap">Snap loop to bar lines</label></div></div>
 <p id="mp-loop-status" class="mp-hint" role="status" aria-live="polite">No loop set.</p>
-<p class="mp-hint">Speed, transposition and the loop change only what you hear. To save a slower, faster or transposed file, open it in the tempo changer or the transposer below.</p>
+<p class="mp-hint">Speed, transposition and looping affect playback. WAV export starts at the beginning with the file’s original tempo and pitches.</p>
 </fieldset>
 <div class="mp-export"><button type="button" id="mp-wav">Download as WAV</button> <a id="mp-analyze" href="/tools/midi-file-analyzer/">Inspect this file in the MIDI analyzer</a></div>
 <p id="mp-wav-status" class="mp-hint" role="status" aria-live="polite"></p>
@@ -75,11 +75,11 @@ export default {
 <li>Press <strong>Play</strong> or the space bar. Sound starts after this first click or key press, because browsers only allow audio once you interact with the page. If an iPhone plays nothing, check the ring/silent switch: iOS mutes web audio in silent mode.</li>
 <li>Watch the piano roll: each coloured bar is a note, its height the pitch and its length the duration. Drag the Position slider or click the roll to jump.</li>
 <li>Use <strong>Mute</strong> and <strong>Solo</strong> under Channels to hear one part, for example to learn a bass line or check the drums on channel 10.</li>
-<li>Press <strong>Download as WAV</strong> to save what you hear as an audio file. Muted channels are left out.</li>
+<li>Press <strong>Download as WAV</strong> to render the channels selected by Mute and Solo to an audio file. The WAV uses the file’s original tempo and pitches and starts at the beginning.</li>
 </ol>
 
 <h2 id="wav">Download a MIDI file as WAV</h2>
-<p>The WAV export renders the song with the same preview synth you hear, faster than real time, using the browser’s offline audio engine. The result is a mono, 16-bit, 44.1 kHz WAV file, normalized to just under full scale, with one second of tail so the last notes ring out. Exports are limited to 15 minutes. Because the synth uses simple waveforms rather than sampled instruments, the WAV is a sketch of the arrangement, not a finished mix. For more control, the <a href="/tools/midi-to-wav/">MIDI to WAV converter</a> lets you choose which channels to include before rendering.</p>
+<p><strong>Download as WAV</strong> saves a mono, 16-bit, 44.1 kHz preview of the channels selected by Mute and Solo. The renderer uses the MIDI file’s original tempo and pitches and starts at the beginning, even if you set a practice speed, transposed the playback, or looped a section. Exports are limited to 15 minutes. To export a slower or transposed version, save the edited MIDI first with the <a href="/tools/midi-tempo-changer/">tempo changer</a> or <a href="/tools/midi-transposer/">transposer</a>, then reopen the edited file and export it.</p>
 
 <h2 id="fix-files">Fix the file, then play it again</h2>
 <ul>
