@@ -12,7 +12,7 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/musicxml-measure-checker/` | Read-only MusicXML check: measures too long or short for their time signature, by part, measure and voice |
 | `/tools/musicxml-validator/` | Validates .musicxml, .xml and .mxl files against the official MusicXML 4.0 schema in the browser: errors by line and column with fixes, .mxl container checks, score summary |
 | `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
-| `/tools/midi-player/` | MIDI file player with a canvas piano roll, mute/solo, seek, a built-in synth, WAV download and `?example=` test-file links |
+| `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal and CC7/CC11, speed 25–200%, A–B loop, transpose, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
 | `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
@@ -44,7 +44,9 @@ Code shown in the guides comes from `src/examples/` (copied in at build time fro
 - `site/pages/`: one module per page (`path`, `kind`, `title`, `description`, `card`, `related`, `scripts`, `styles`, `content`).
 - `site/downloads.mjs`: generated MIDI test files, built from code so their bytes can be reviewed and tested.
 - `src/lib/smf.mjs`: the shared Standard MIDI File reader and writer.
-- `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import.
+- `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import (the player's is `player-core.mjs`).
+- `site/demo-songs.mjs`: the player's demo songs, public-domain pieces arranged note by note in code.
+- Page scripts get `<link rel="modulepreload">` for every module they import, computed at build time (`moduleDependencies` in `build.mjs`).
 
 ## Commands
 

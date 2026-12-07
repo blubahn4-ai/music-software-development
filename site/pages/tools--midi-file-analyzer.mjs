@@ -24,7 +24,7 @@ export default {
     'Parse a .mid file online: format, chunks, tracks, channels, tempo map and every event with byte offsets. Export JSON or CSV. Runs in your browser; nothing is uploaded.',
   updated: '2026-12-05',
   card: {
-    rank: 3,
+    rank: 2,
     name: 'MIDI file analyzer',
     summary: 'Inspect the tracks, channels, tempo changes and raw events of any Standard MIDI File, locally in your browser.',
   },

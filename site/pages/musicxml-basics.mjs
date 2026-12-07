@@ -184,7 +184,7 @@ export default {
   order: 100,
   title: 'MusicXML basics: a tutorial with example files',
   description: 'Learn MusicXML by example: score-partwise structure, divisions, chords, ties, voices, repeats, transposing and drum parts, with sample files and MIDI converters.',
-  updated: '2026-12-06',
+  updated: '2026-12-07',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
   related: ['/tools/musicxml-validator/', '/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
   content: `<h1>MusicXML basics for programmers</h1>
@@ -292,7 +292,7 @@ ${code(generated)}
 <p>To find the measure, open the file in the <a href="/tools/musicxml-measure-checker/">MusicXML measure duration checker</a>. It lists each measure that is too long or too short by part, measure and voice, with the exact difference, such as “an eighth note too long”. Fix the duration in the source program and export again, or correct the XML and re-check.</p>
 
 <h2 id="samples">MusicXML example files</h2>
-<p>These small scores each show one idea from this page. They are written by hand, free to use for any purpose, and the site’s tests convert every one to MIDI and check the result, so you can use them as fixtures for your own reader. Open them in MuseScore or another notation program, or convert them with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</p>
+<p>These small scores each show one idea from this page. They are written by hand, free to use for any purpose, and the site’s tests convert every one to MIDI and check the result, so you can use them as fixtures for your own reader. Open them in MuseScore or another notation program, or convert them with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a> and hear the result in the <a href="/tools/midi-player/">online MIDI player</a>, where each part, voice, tie and repeat shows up on the piano roll.</p>
 ${sampleList}
 <p>For larger and stranger test cases, the <a href="https://www.w3.org/2021/06/musicxml40/">MusicXML 4.0 specification</a> includes an example for every element, and the LilyPond project maintains an unofficial MusicXML test suite.</p>
 

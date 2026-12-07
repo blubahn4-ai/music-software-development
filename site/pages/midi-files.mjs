@@ -22,7 +22,7 @@ export default {
   order: 20,
   title: 'Standard MIDI File format: read and write',
   description: 'The Standard MIDI File format byte by byte: MThd/MTrk chunks, formats 0–2, PPQ and SMPTE division, VLQ delta times, meta events, and a tested reader/writer.',
-  updated: '2026-12-06',
+  updated: '2026-12-07',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
   related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/', '/tools/midi-compare/'],
   content: `<h1>Standard MIDI File format</h1>
@@ -175,12 +175,13 @@ ${code(PY_WRITE_MIDI)}
 <li><strong>Tempo only in track 1.</strong> In format 1, tempo events belong in the first track. Some writers put them elsewhere, so tolerant readers collect tempo events from every track.</li>
 <li><strong>Assumed PPQ.</strong> Hard-coding 96 or 480 instead of reading the header shifts every note.</li>
 <li><strong>Text encoding.</strong> The format declares no character set. Names and lyrics may be ASCII, Latin-1, Shift JIS or UTF-8, so try UTF-8 and fall back.</li>
+<li><strong>Ignoring the sustain pedal.</strong> Piano files often write short notes and hold them with CC 64. A player that skips controllers cuts every note at its Note Off and the music sounds choppy. Pedal state belongs to the channel, not the track, so a pedal in the left-hand track also holds right-hand notes on the same channel. A note released while the pedal is down sounds until the pedal comes up or the key is played again. The <a href="/tools/midi-player/#accuracy">MIDI player</a> applies the pedal and lets you switch it off to compare.</li>
 <li><strong>Truncated files.</strong> A chunk length that runs past the end of the file is common in damaged downloads. Report the byte offset of the failure instead of a generic error.</li>
 </ul>
 
 <h2 id="try-it">Try it</h2>
 <ul>
-<li>Inspect any file, chunk by chunk, in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, and hear it in the <a href="/tools/midi-player/">MIDI player</a>.</li>
+<li>Inspect any file, chunk by chunk, in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, and hear it in the <a href="/tools/midi-player/">online MIDI player</a>. The player names each part from its Track Name event (<code>FF 03</code>) and its instrument from the Program Change, so you can see how a format 1 file is laid out: the <a href="/tools/midi-player/?example=demo-bach-prelude-in-c.mid">Bach demo</a> keeps each hand in its own track on the same channel.</li>
 <li>Download known-good <a href="/midi-test-files/">MIDI test files</a> (format 1 and 2, running status, tempo changes, SMPTE division, sysex and more) and run your parser against them.</li>
 <li>Export a pattern from the <a href="/tools/step-sequencer/">step sequencer</a> and compare its bytes with this guide.</li>
 <li>Shift every note in a file with the <a href="/tools/midi-transposer/">MIDI transposer</a>.</li>
