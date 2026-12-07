@@ -1,5 +1,7 @@
 # Directory and list submissions — ready to send, not sent (December 6, 2026)
 
+> **Update, December 7 (sprint 8):** PR A's description is out of date since the player gained falling notes, per-track volume and the sustain pedal. Use the refreshed line in `docs/GROWTH-SPRINT-8-2026-12-07.md` (section *Promotion*).
+
 Prepared for growth sprint 7. **Nothing here has been submitted.** Each submission needs the owner's approval, and is made from the owner's own GitHub account or email. There are no paid listings, no reciprocal-link requests and no bulk outreach. Each entry describes only what the tool does today.
 
 The rules below were read from each publisher's own files on December 6, 2026. Where the rules could not be read, that is stated.
