@@ -4,7 +4,7 @@
 //   node scripts/verify-production.mjs --origin URL    check another origin (for example a pages.dev preview; canonical checks still expect production)
 //   node scripts/verify-production.mjs --deployment-url URL   also check that this deployment's own pages.dev address is noindex
 // GET requests only, except one synthetic usage beacon (X-Usage-Test: 1, stored apart from real counts) when
-// usage storage is bound. Exit code 1 if any check fails.
+// usage counting is approved and storage is bound. Exit code 1 if any check fails.
 import { pathToFileURL } from 'node:url';
 import { REDIRECTS, loadPages, origin as PRODUCTION } from '../build.mjs';
 
@@ -13,6 +13,7 @@ const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const base = arg('--origin', PRODUCTION).replace(/\/$/, '');
 const waitSeconds = Number(arg('--wait', '0'));
 const deploymentUrl = arg('--deployment-url', '').replace(/\/$/, '');
+const usageCounting = process.env.SITE_USAGE_COUNTING === 'approved';
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY ?? '2aca4eef9888b28c749e8900ee8cb1a4';
 
 async function check() {
@@ -39,7 +40,10 @@ async function check() {
     const html = res.ok ? await res.text() : '';
     const canonical = html.includes(`<link rel="canonical" href="${PRODUCTION}${page.path}">`);
     ok(`${page.path} 200 with self-canonical, indexable`, res.status === 200 && canonical && !/name="robots" content="noindex/.test(html) && !/noindex/i.test(res.headers.get('x-robots-tag') ?? ''), `HTTP ${res.status}, canonical ${canonical}`);
-    if (page.path === '/') ok('home sends the CSP header', /default-src 'self'/.test(res.headers.get('content-security-policy') ?? ''), 'missing CSP');
+    if (page.path === '/') {
+      ok('home sends the CSP header', /default-src 'self'/.test(res.headers.get('content-security-policy') ?? ''), 'missing CSP');
+      ok('home publishes the expected usage counting setting', html.includes('<body data-usage-counting="on">') === usageCounting, `expected ${usageCounting ? 'on' : 'off'}`);
+    }
     for (const [, src] of html.matchAll(/<(?:script[^>]+src|link[^>]+rel="stylesheet"[^>]+href)="(\/[^"]+)"/g)) assets.add(src);
   }
   for (const asset of assets) {
@@ -52,17 +56,17 @@ async function check() {
     const location = res.headers.get('location') ?? '';
     ok(`${from} redirects permanently to ${to}`, res.status === 301 && new URL(location, base).pathname === to, `HTTP ${res.status} → ${location}`);
   }
-  // Usage counting is optional infrastructure: report its state without failing the release.
-  const usage = await get(base + '/api/usage');
-  if (usage.status === 204) {
-    // Storage is bound: prove a count persists, using a synthetic test count that never mixes with real totals.
-    const total = async () => (await (await get(base + '/api/usage?test-total=1')).json()).total;
-    const before = await total();
-    const beacon = await fetch(base + '/api/usage', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-usage-test': '1', 'user-agent': 'msd-verify-production/1.0' }, body: '{"tool":"midi-player","action":"run","source":"none"}' });
-    const after = await total();
-    ok('usage counting persists a synthetic test count', beacon.status === 204 && after === before + 1, `beacon HTTP ${beacon.status}; test total ${before} → ${after}`);
-  } else {
-    console.log(`INFO  usage counting: not storing yet (HTTP ${usage.status}; bind a D1 database as USAGE_DB, see docs/USAGE-COUNTING.md)`);
+  // Avoid invoking the Function when counting is disabled.
+  if (usageCounting) {
+    const usage = await get(base + '/api/usage');
+    ok('approved usage storage is available', usage.status === 204, `HTTP ${usage.status}`);
+    if (usage.status === 204) {
+      const total = async () => (await (await get(base + '/api/usage?test-total=1')).json()).total;
+      const before = await total();
+      const beacon = await fetch(base + '/api/usage', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-usage-test': '1', 'user-agent': 'msd-verify-production/1.0' }, body: '{"tool":"midi-player","action":"run","source":"none"}' });
+      const after = await total();
+      ok('usage counting persists a synthetic test count', beacon.status === 204 && after === before + 1, `beacon HTTP ${beacon.status}; test total ${before} → ${after}`);
+    }
   }
   const missingPage = await get(base + '/this-page-does-not-exist-msd/');
   ok('unknown path returns 404', missingPage.status === 404, `HTTP ${missingPage.status}`);

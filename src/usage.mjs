@@ -13,6 +13,8 @@ export function optedOut(nav = globalThis.navigator) {
 /** Counts one action. tool and action must be in the allowlist; source is 'sample' | 'example' | 'file' | 'none'. */
 export function track(tool, action, source = 'none') {
   try {
+    if (globalThis.location?.origin !== 'https://music-software-development.com' ||
+        globalThis.document?.body?.dataset?.usageCounting !== 'on') return false;
     const body = JSON.stringify({ tool, action, source });
     if (!parseUsage(body) || optedOut() || sent >= LIMIT || typeof navigator?.sendBeacon !== 'function') return false;
     sent++;

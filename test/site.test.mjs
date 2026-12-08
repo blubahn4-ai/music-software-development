@@ -23,7 +23,7 @@ async function htmlFiles(dir, base = dir) {
 test.before(async () => {
   for (const mode of ['noindex', 'indexed']) {
     dirs[mode] = await mkdtemp(join(tmpdir(), `msd-${mode}-`));
-    built[mode] = await build({ outDir: dirs[mode], indexable: mode === 'indexed', indexNowKey: mode === 'indexed' ? KEY : undefined });
+    built[mode] = await build({ outDir: dirs[mode], indexable: mode === 'indexed', usageCounting: false, indexNowKey: mode === 'indexed' ? KEY : undefined });
   }
 });
 
@@ -159,6 +159,18 @@ test('structured data parses; no inline executable scripts; referenced scripts e
   const toolHtml = await read(dirs.indexed, tool.path);
   assert.match(toolHtml, /"@type":"WebApplication"/);
   assert.match(toolHtml, /"@type":"BreadcrumbList"/);
+});
+
+test('usage beacons require explicit opt-in on an indexable page', async () => {
+  const { renderPage } = await import('../build.mjs');
+  const pages = built.indexed.pages;
+  const player = pages.find((page) => page.path === '/tools/midi-player/');
+  const missing = pages.find((page) => page.path === '/404.html');
+  const activation = /<body data-usage-counting="on">/;
+  assert.doesNotMatch(await read(dirs.indexed, player.path), activation);
+  assert.doesNotMatch(renderPage(player, pages, { indexable: false, usageCounting: true }), activation);
+  assert.doesNotMatch(renderPage(missing, pages, { indexable: true, usageCounting: true }), activation);
+  assert.match(renderPage(player, pages, { indexable: true, usageCounting: true }), activation);
 });
 
 test('every code block in the built pages is keyboard-focusable', async () => {

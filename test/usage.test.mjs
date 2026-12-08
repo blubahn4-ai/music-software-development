@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseUsage, TOOLS, ACTIONS, SOURCES } from '../src/usage-schema.mjs';
-import { optedOut } from '../src/usage.mjs';
+import { optedOut, track } from '../src/usage.mjs';
 import { onRequestPost, onRequestGet, optedOut as serverOptedOut, SCHEMA, DAILY_SCHEMA, DEFAULT_DAILY_CAP } from '../functions/api/usage.js';
 
 /** A fake D1 that records statements, optionally failing until the tables exist. Models the daily cap claim. */
@@ -59,6 +59,42 @@ test('opt-out signals are respected in the browser', () => {
   assert.equal(optedOut({ doNotTrack: '1' }), true);
   assert.equal(optedOut({ doNotTrack: 'unspecified' }), false);
   assert.equal(optedOut(undefined), false);
+});
+
+test('visitor beacons require the canonical origin and opt-in, with no file data', async () => {
+  const changes = {
+    location: { origin: 'https://music-software-development.com' },
+    document: { body: { dataset: {} } },
+    navigator: { sendBeacon: (url, body) => { sent.push({ url, body }); return true; } },
+  };
+  const sent = [];
+  const original = Object.fromEntries(Object.keys(changes).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  try {
+    for (const [name, value] of Object.entries(changes)) {
+      Object.defineProperty(globalThis, name, { value, configurable: true });
+    }
+    assert.equal(track('midi-player', 'play', 'demo'), false, 'default build');
+    changes.document.body.dataset.usageCounting = 'on';
+    changes.location.origin = 'https://music-software-development.pages.dev';
+    assert.equal(track('midi-player', 'play', 'demo'), false, 'preview origin');
+    changes.location.origin = 'https://music-software-development.com';
+    changes.navigator.globalPrivacyControl = true;
+    assert.equal(track('midi-player', 'play', 'demo'), false, 'GPC');
+    changes.navigator.globalPrivacyControl = false;
+    changes.navigator.doNotTrack = '1';
+    assert.equal(track('midi-player', 'play', 'demo'), false, 'DNT');
+    changes.navigator.doNotTrack = '0';
+    assert.equal(track('midi-player', 'play', 'private-song.mid'), false, 'unrecognized source');
+    assert.equal(track('midi-player', 'play', 'demo'), true, 'explicit production opt-in');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, '/api/usage');
+    assert.deepEqual(JSON.parse(await sent[0].body.text()), { tool: 'midi-player', action: 'play', source: 'demo' });
+  } finally {
+    for (const [name, descriptor] of Object.entries(original)) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
 });
 
 test('function counts daily totals, creates the table on first use, and always answers 204', async () => {
