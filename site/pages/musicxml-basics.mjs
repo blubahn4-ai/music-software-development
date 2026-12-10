@@ -191,6 +191,18 @@ export default {
 <p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
 <p>Have a file that will not open? Start with the <a href="/tools/musicxml-validator/">MusicXML validator</a> for XML and schema errors. If the file opens but has extra rests or uneven bars, use the <a href="/tools/musicxml-measure-checker/">measure duration checker</a>. To follow along without your own file, <a href="#samples">download the example scores</a>.</p>
 
+<h2 id="midi-vs-musicxml">MIDI and MusicXML side by side</h2>
+<p>In short, MIDI records what a synthesizer should play, and MusicXML records what a musician should read. Converting between them loses information in both directions, so check the result.</p>
+<figure><table>
+<thead><tr><th>Question</th><th>MIDI (.mid)</th><th>MusicXML (.musicxml, .mxl)</th></tr></thead>
+<tbody>
+<tr><td>Main purpose</td><td>Performance and playback: notes, timing, controllers</td><td>Notation: parts, measures, printed notes</td></tr>
+<tr><td>How a pitch is stored</td><td>One number, such as 61; C♯4 and D♭4 are the same value</td><td>Step, alter and octave, so the spelling is kept</td></tr>
+<tr><td>How time is stored</td><td>Delta ticks counted from the header's ticks per quarter note</td><td>Durations in <code>divisions</code> per quarter note, inside each measure</td></tr>
+<tr><td>Drums</td><td>Note numbers on channel 10</td><td>Unpitched notes, mapped to a MIDI note</td></tr>
+<tr><td>Typical tools</td><td>DAWs, samplers, <a href="/tools/midi-player/">the MIDI player</a></td><td>Notation software, <a href="/tools/musicxml-validator/">the MusicXML validator</a></td></tr>
+</tbody></table></figure>
+<p>To look inside a .mid file byte by byte, use the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> and the <a href="/midi-files/">MIDI file format guide</a>. To turn one into the other, use the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a> or the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</p>
 <h2 id="skeleton">A complete score-partwise document</h2>
 <p>The <code>score-partwise</code> layout lists parts, and each part contains its measures. (The rarer <code>score-timewise</code> layout nests the other way.) This is a minimal valid file, one measure with a whole-note middle C:</p>
 ${code(SKELETON)}
