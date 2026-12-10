@@ -146,7 +146,7 @@ export function moduleDependencies(entry) {
   return list;
 }
 
-export function renderPage(page, pages, { indexable }) {
+export function renderPage(page, pages, { indexable, usageCounting = false }) {
   const missing = page.path === '/404.html';
   const byPath = new Map(pages.map((p) => [p.path, p]));
   const nav = '<nav aria-label="Main"><a href="/guides/">Guides</a><a href="/tools/">Tools</a><a href="/about/">About</a></nav>';
@@ -184,7 +184,7 @@ export function renderPage(page, pages, { indexable }) {
     page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
     '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
     (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + preloads + (missing ? '' : structuredData(page)) +
-    '</head><body><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
+    '</head><body' + (indexable && usageCounting && !missing ? ' data-usage-counting="on"' : '') + '><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
     '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';
 }
@@ -203,7 +203,12 @@ async function exists(path) {
  * indexable: emit canonicals, sitemap and an allow-all robots.txt (production only, SITE_INDEXING=approved).
  * indexNowKey: also emit /<key>.txt (production only).
  */
-export async function build({ outDir = 'dist', indexable = process.env.SITE_INDEXING === 'approved', indexNowKey } = {}) {
+export async function build({
+  outDir = 'dist',
+  indexable = process.env.SITE_INDEXING === 'approved',
+  usageCounting = process.env.SITE_USAGE_COUNTING === 'approved',
+  indexNowKey,
+} = {}) {
   indexNowKey = indexable ? (indexNowKey ?? process.env.INDEXNOW_KEY) : undefined;
   if (indexNowKey !== undefined && !/^[a-zA-Z0-9-]{8,128}$/.test(indexNowKey)) {
     throw new Error('INDEXNOW_KEY must contain 8–128 letters, digits or hyphens.');
@@ -215,7 +220,7 @@ export async function build({ outDir = 'dist', indexable = process.env.SITE_INDE
   for (const page of pages) {
     const file = page.path.endsWith('.html') ? outDir + page.path : outDir + page.path + 'index.html';
     await mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true });
-    await writeFile(file, renderPage(page, pages, { indexable }));
+    await writeFile(file, renderPage(page, pages, { indexable, usageCounting }));
   }
   // Generated downloads (for example MIDI test files) are produced from code so their bytes are reviewable and tested.
   const downloads = [];

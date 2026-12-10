@@ -1,6 +1,6 @@
 # Tool usage counting
 
-**Status: built and deployed. It does not store anything until a free Cloudflare D1 database is bound** (owner step below).
+**Production status, December 8, 2026:** the public health endpoint returns HTTP 503 and visitor events are unavailable. The existing D1 database has an initialized schema and previously verified synthetic data. The site build keeps visitor beacons off by default.
 
 ## What is counted
 
@@ -32,27 +32,17 @@ At most **20,000 beacons per UTC day** are stored (synthetic test counts include
 
 Verified December 6, 2026 on a real local D1 database (`wrangler pages dev --d1`, Wrangler 4.163.0) with `USAGE_DAILY_CAP=5`. One synthetic count and six visitor beacons were sent; 5 were stored (1 test, 4 visitor) and 2 were refused. A GPC request stored nothing. The rows were still in the database file after the server stopped, and `SUM(count) WHERE test = 0` returned 4, excluding the synthetic count.
 
-## Why storage is still off (checked December 6, 2026)
+## Production activation
 
-Neither Cloudflare token available to automation can create or bind a D1 database:
+On December 7 the project had no production D1 binding and its Cloudflare account was on Workers Paid. Binding the existing database on that account would allow metered Pages Function invocations, database reads, storage and writes after included allowances. The application write cap does not hard-limit those costs. [Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) describe the tiers. The [December 7 GitHub checkpoint](https://github.com/blubahn4-ai/music-software-development/issues/5#issuecomment-7486592295) records the account check.
 
-- The token this session uses answers `Authentication error` on `/d1/database`, though it can read Pages projects.
-- The release workflow's `CLOUDFLARE_API_TOKEN` gives the same result. It is a Pages-only token, as the workflow header says. This was checked from a temporary read-only workflow on the branch `ops/d1-probe`. The owner can delete that branch; this session cannot delete branches.
+Use this sequence after the hosting account that will process requests is verified to be Workers Free with enforced request, read and write limits, or after the owner approves a separate paid configuration:
 
-So the binding needs the owner, once, using one of these:
+1. Verify the existing `msd-usage` schema and bind it as `USAGE_DB` on the approved production Pages project. Keep preview branches without a production binding.
+2. Set the GitHub Actions repository variable `MSD_SITE_USAGE_COUNTING` to `approved` and run the normal release workflow. The production build passes this value to `SITE_USAGE_COUNTING`. The browser only sends beacons from the site's canonical HTTPS origin on an opted-in build. Preview builds and preview URLs keep beacons off.
+3. Check that `GET /api/usage` returns HTTP 204 and that release verification increments only the synthetic counter. Confirm real counts in the private D1 console with `test = 0`. Clear the repository variable and redeploy to stop browser beacons.
 
-- **Dashboard:** follow the steps below (about 3 minutes, free).
-- **API:** give a token **Account → D1: Edit** in addition to Pages: Edit. Then the database can be created and bound by API (`POST /accounts/{id}/d1/database`, then `PATCH` the Pages project's `deployment_configs.production.d1_databases.USAGE_DB`).
-
-## Owner step: turn storage on (free, about 3 minutes)
-
-1. In the Cloudflare dashboard, open **Storage & Databases → D1 SQL Database → Create**. Name it `msd-usage` and create it. The D1 free plan is enough.
-2. Open **Workers & Pages → music-software-development → Settings → Bindings → Add → D1 database**. Set the variable name to exactly `USAGE_DB`, choose `msd-usage`, and save. Bind it for **Production**.
-3. Redeploy so the binding applies: either the next merge to `main`, or **Deployments → latest production deployment → ⋯ → Retry deployment**.
-4. Check: `https://music-software-development.com/api/usage` answers **204** once storage works, and **503** while it is not set up. The release verifier prints this line on every deploy.
-
-You don't need to run any SQL: the function creates its tables (`tool_usage` and `usage_daily`) on the first check or count. The same schema is in `migrations/0001_tool_usage.sql` if you prefer to create it yourself (D1 → msd-usage → Console, paste and run); a test keeps the two identical.
-5. The next release run then proves storage end to end: the verifier sends **one synthetic test count** and checks that today's test total went up by exactly 1 (`PASS usage counting persists a synthetic test count`).
+With counting off, the browser does not send visitor beacons and release verification skips the usage endpoint. Direct requests to the Function can still reach the hosting platform. Referring domains are outside the D1 event schema. Use verified page-view reporting or explicitly tagged campaigns separately when available.
 
 ## Synthetic test counts
 

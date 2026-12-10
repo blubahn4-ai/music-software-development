@@ -39,6 +39,8 @@ jobs:
           grep -q 'Disallow: /' dist/robots.txt
           test ! -f dist/sitemap.xml
       - name: Production build
+        env:
+          SITE_USAGE_COUNTING: ${{ vars.MSD_SITE_USAGE_COUNTING }}
         run: SITE_INDEXING=approved npm run build
       - uses: actions/upload-artifact@v4
         with:
@@ -78,6 +80,8 @@ jobs:
           url=$(grep -oE "https://[a-z0-9]+\.${PAGES_PROJECT}\.pages\.dev" deploy.log | tail -1 || true)
           echo "DEPLOYMENT_URL=$url" >> "$GITHUB_ENV"
       - name: Verify production
+        env:
+          SITE_USAGE_COUNTING: ${{ vars.MSD_SITE_USAGE_COUNTING }}
         run: node scripts/verify-production.mjs --wait 120 ${DEPLOYMENT_URL:+--deployment-url "$DEPLOYMENT_URL"}
       - name: Submit the sitemap to IndexNow
         continue-on-error: true
