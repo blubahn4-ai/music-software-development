@@ -108,6 +108,18 @@ export default {
 <p class="mp-hint">Shortcuts work when the focus is not in a text field. Space and the arrow keys keep their usual job on a focused button or slider.</p>
 </details>
 </section>
+<section class="mp-quick" aria-labelledby="quick-answers">
+<h2 id="quick-answers">Quick answers</h2>
+<dl>
+<dt>How do I play a MIDI file online and download it as WAV?</dt>
+<dd>Choose a .mid file or a demo song, then press <strong>Play</strong>. Press <strong>Download as WAV</strong> to save audio. The WAV keeps the file’s original tempo and pitches, even if you slowed or transposed playback. <a href="#how-to">Step by step</a></dd>
+<dt>How do I mute or isolate an instrument?</dt>
+<dd>Under <em>Tracks and instruments</em>, press <strong>Mute</strong> to silence a part. Press <strong>Solo</strong> to hear only the soloed parts. The slider in each row sets its volume. <a href="#mp-parts-h">Tracks and instruments</a></dd>
+<dt>How do I slow down or loop part of a MIDI file?</dt>
+<dd>Pick a value from <strong>Speed</strong>, from 25% to 200%; the pitch stays the same. To loop, play or seek to the start and press <strong>Set loop start</strong>, move to the end and press <strong>Set loop end</strong>. The loop turns on by itself; untick or tick <strong>Loop between start and end</strong> to switch it off or on. <strong>Clear loop</strong> removes it. <a href="#practice">Practice guide</a></dd>
+</dl>
+<p><a href="/tools/midi-player/?example=demo-ode-to-joy-band.mid">Try a demo</a>: Ode to Joy (band), with separate instruments you can mute or solo.</p>
+</section>
 <p>Want the numbers behind the notes? Open the same file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Need something to play? Every file on the <a href="/midi-test-files/">MIDI test files</a> page has a “Play in the MIDI player” link, for example <a href="/tools/midi-player/?example=format-0-three-channels.mid">a short band arrangement with piano, bass and drums</a> or <a href="/tools/midi-player/?example=tempo-changes.mid">a file with three tempo changes</a>.</p>
 
 <h2 id="viewer">An online MIDI viewer as well as a player</h2>
