@@ -102,6 +102,18 @@ export default {
 </section>
 <p>No MIDI file at hand? Try the downloads on the <a href="/midi-test-files/">MIDI test files</a> page, or listen to a file in the <a href="/tools/midi-player/">MIDI player with piano roll</a>.</p>
 
+<h2 id="next-tool">Which tool to use next</h2>
+<p>The analyzer reads the bytes. Use another page on this site for the next job:</p>
+<figure><table>
+<thead><tr><th>You want to</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Hear the file, watch the piano roll, mute or solo parts</td><td><a href="/tools/midi-player/">MIDI player</a></td></tr>
+<tr><td>Change the tempo or the key, then save a new file</td><td><a href="/tools/midi-tempo-changer/">MIDI tempo changer</a> or <a href="/tools/midi-transposer/">MIDI transposer</a></td></tr>
+<tr><td>Compare two files event by event</td><td><a href="/tools/midi-compare/">MIDI compare</a></td></tr>
+<tr><td>Fix a note that never stops</td><td><a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a></td></tr>
+<tr><td>Get sheet music from the file</td><td><a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a></td></tr>
+<tr><td>Learn what each byte means</td><td><a href="/midi-files/">MIDI file format guide</a></td></tr>
+</tbody></table></figure>
 <h2 id="formats">Format 0, 1 and 2</h2>
 <p>The header chunk states one of three layouts. A <strong>format 0</strong> file has a single track and every channel lives in it, which is what simple hardware and ringtone players expect. <strong>Format 1</strong>, the usual export from a DAW, holds several tracks that start together; by convention the first track is a "conductor" track with the tempo and time signature changes. <strong>Format 2</strong> is rare: each track is a separate pattern with its own timing. The byte layout of the header and track chunks is covered step by step in the <a href="/midi-files/">MIDI file format guide</a>. To change a file’s format, use the <a href="/tools/midi-format-converter/">MIDI type 0 and type 1 converter</a>, which also explains when each one is needed.</p>
 

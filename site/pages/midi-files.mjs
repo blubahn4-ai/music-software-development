@@ -28,6 +28,7 @@ export default {
   content: `<h1>Standard MIDI File format</h1>
 <p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
+<p class="answer-brief"><strong>In brief:</strong> a Standard MIDI File is a header chunk followed by track chunks. Each event carries a delta time in ticks, and the header sets how many ticks make a quarter note. The smallest complete example is below. To see the same bytes with their offsets, open a file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, or hear the one-beat example in the <a href="/tools/midi-player/?example=middle-c-one-beat.mid">MIDI player</a>.</p>
 <h2 id="example">A one-beat middle C</h2>
 <pre><code>4D 54 68 64 00 00 00 06 00 00 00 01 01 E0
 4D 54 72 6B 00 00 00 14
