@@ -2,9 +2,9 @@ export default {
   path: '/tools/midi-chord-generator/',
   kind: 'tool',
   order: 61,
-  title: 'MIDI chord generator and progression builder',
-  description: 'Build chords or a progression from Roman numerals in any key, see correctly spelled notes and MIDI numbers, hear it and export a .mid file.',
-  updated: '2026-12-02',
+  title: 'Free MIDI chord generator and progression builder',
+  description: 'Create MIDI chords and chord progressions in your browser. Choose a key, hear the notes, see MIDI numbers and download a free .mid file for your DAW.',
+  updated: '2026-12-11',
   card: { rank: 6, name: 'MIDI chord generator', summary: 'Pick a key and Roman numerals, hear the chords and export them as a MIDI file.' },
   related: ['/midi-files/', '/music-data-structures/', '/tools/midi-note/', '/tools/step-sequencer/', '/tools/midi-player/', '/tools/midi-transposer/', '/tools/chord-identifier/'],
   scripts: ['/assets/tools/midi-chord-generator.mjs'],
@@ -35,6 +35,10 @@ export default {
 </form>
 <h2 id="cg-result-heading">Result</h2>
 <ol id="cg-result" class="cg-result" aria-labelledby="cg-result-heading"></ol>
+<h2 id="midi-chord-example">What is a MIDI chord? Try C major</h2>
+<p>A MIDI chord is a group of note-on events whose notes sound together. For example, C major in root position uses MIDI notes 60 (C4), 64 (E4) and 67 (G4). MIDI stores pitches and timing, not recorded audio.</p>
+<ol><li>Select C as the key, Major as the mode, and octave 4.</li><li>Keep one chord in the list and choose I (C major), Major or Diatonic quality, and Root position for inversion. Set Voicing to Close. Remove any extra chords.</li><li>Choose four beats per chord and 120 BPM. Press Play, then Download MIDI.</li></ol>
+<p>At 120 BPM, four beats last two seconds; at 480 ticks per quarter note, the chord spans 1,920 ticks. Open the exported file in the <a href="/tools/midi-player/">online MIDI player</a> to hear and view the notes, or check their MIDI events in the <a href="/tools/midi-file-analyzer/">file analyzer</a>. If you already know the notes but not the chord name, try the <a href="/tools/chord-identifier/">chord identifier</a>.</p>
 <h2>How chords are stacked</h2>
 <p>A triad is three notes built by skipping every other letter of the scale: a root, the third above it and the fifth above that. The letters are fixed by the stacking (C–E–G, D–F–A, E♯–G♯–B), and the sharps or flats come from the key. That is why the same sounding pitch can have two names: in F♯ major the seventh chord of the scale starts on E♯, not F, because its root is the seventh letter after F♯.</p>
 <p>The size of each third decides the quality. A major third (4 semitones) under a minor third (3) gives a major triad; minor under major gives a minor triad; two minor thirds give a diminished triad, and two major thirds an augmented one. Stack one more third and you have a seventh chord. Its name combines the triad with the seventh above the root: a major triad plus a minor seventh is a dominant seventh, a minor triad plus a minor seventh is a minor seventh, and a diminished triad plus a minor seventh is half-diminished. A ninth adds yet another third, while an added-ninth chord keeps the triad and adds only the ninth. Suspended chords replace the third with the second or fourth.</p>
