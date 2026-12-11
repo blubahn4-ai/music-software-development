@@ -18,6 +18,7 @@ export default {
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI to MusicXML converter</h1>
 <p>Open a Standard MIDI File to get a MusicXML score you can open in MuseScore, Finale, Sibelius, Dorico, Flat or any other notation program. The file is converted by this page on your device and never uploaded.</p>
+<p>Converting in the other direction? Use the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a> to turn a score into a playable .mid file.</p>
 <section class="tool cv" id="m2x" aria-labelledby="m2x-heading">
 <h2 id="m2x-heading" class="visually-hidden">Converter</h2>
 <div class="cv-drop" id="m2x-drop">
