@@ -10,7 +10,7 @@ export default {
   order: 59,
   title: 'MIDI track splitter: split by track or channel',
   description: 'Split a MIDI file into one file per track or per channel, each keeping the tempo and time signatures. Download parts one at a time or as a ZIP. No upload.',
-  updated: '2026-12-05',
+  updated: '2026-12-12',
   card: { rank: 24, name: 'MIDI track splitter', summary: 'Save each track or channel of a MIDI file as its own .mid file, with the tempo map kept.' },
   related: ['/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-track-splitter.mjs'],
@@ -37,6 +37,13 @@ export default {
 </section>
 <h2 id="track-or-channel">Track or channel?</h2>
 <p><strong>Tracks</strong> are how a DAW or notation program organised the file when it was exported; a format 1 file usually has one track per instrument, plus a first “conductor” track with only tempo and time signatures (which is not offered as a part, because it has no notes). <strong>Channels</strong> are how the notes are addressed to instruments: 16 per file, with channel 10 reserved for drums in General MIDI. A format 0 file has a single track with every channel mixed in, so split it by channel. If one track holds several channels, splitting by channel separates them too. The <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> shows which tracks use which channels.</p>
+<h2 id="split-by-channel">How to split a MIDI file by channel</h2>
+<ol>
+<li>Choose your .mid file above, or load a sample. Nothing is uploaded.</li>
+<li>Set <strong>Split by</strong> to <strong>MIDI channel</strong>. The list then shows one part for each channel that has any channel messages. Each is labelled with its General MIDI instrument name from the file’s first program change, “Drums” for channel 10, or “no program change” when the file never sets one.</li>
+<li>Download each part, or choose <strong>Download all parts as ZIP</strong>. Each file keeps the tempo map and time signatures.</li>
+</ol>
+<p>Use channel splitting for format 0 files, which have one track, and for any track that mixes several instruments. Channel 10 is the drum channel in General MIDI, so its part is the drum kit.</p>
 <h2 id="kept">What each part keeps</h2>
 <ul>
 <li><strong>Timing:</strong> every Set Tempo, time signature and key signature event, plus markers and SysEx, go into a conductor track in each part. The parts are as long as the original song, so they line up when you import them together.</li>
