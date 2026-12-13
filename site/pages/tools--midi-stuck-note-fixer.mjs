@@ -4,13 +4,14 @@ export default {
   order: 68,
   title: 'MIDI stuck note fixer: repair hanging notes',
   description: 'Find and fix stuck MIDI notes in your browser: add missing Note Offs, end repeated Note Ons, release a held sustain pedal and lengthen zero-length notes. No upload.',
-  updated: '2026-12-06',
+  updated: '2026-12-13',
   card: { rank: 28, name: 'MIDI stuck note fixer', summary: 'Find notes that never end in a MIDI file and repair them safely, with every change listed before you download.' },
   related: ['/tools/midi-file-analyzer/', '/midi-troubleshooting/', '/tools/midi-cleanup/', '/tools/midi-player/', '/tools/midi-compare/', '/midi-files/'],
   scripts: ['/assets/tools/midi-stuck-note-fixer.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI stuck note fixer</h1>
-<p>A stuck (or hanging) note keeps sounding after it should have stopped. In a MIDI file the cause is almost always in the data: a Note Off that never comes, a key struck twice before it is released, or a sustain pedal left down. This tool finds each one, shows you where it is, and repairs it with the smallest change that makes every note end. Everything runs on your device; the file is never uploaded.</p>
+<p>A stuck (or hanging) MIDI note keeps sounding because its release is missing, the same key starts again before release, or sustain stays down. This free MIDI stuck note fixer finds the event, shows its track, channel and position, then lets you repair and download the file. It runs in your browser; the file is never uploaded.</p>
+<p><strong>Quick workflow:</strong> If you do not know why a note hangs, check the file first with the <a href="/tools/midi-file-analyzer/#stuck-notes">MIDI file analyzer</a>. Choose the missing-note length here, review the listed changes, then audition the repaired file in the <a href="/tools/midi-player/">online MIDI player</a>. A missing release has no original duration to recover, so listen before replacing your source file.</p>
 <section class="tool cv" id="snf" aria-labelledby="snf-heading">
 <h2 id="snf-heading" class="visually-hidden">Stuck note fixer</h2>
 <div class="cv-drop" id="snf-drop">
