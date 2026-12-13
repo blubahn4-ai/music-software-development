@@ -9,7 +9,7 @@ export default {
   order: 65,
   title: 'MIDI ticks to ms calculator (PPQ and tempo)',
   description: 'Convert MIDI ticks to milliseconds and back for any PPQ and tempo, find bar:beat:tick positions, decode SMF divisions and see note lengths in ticks.',
-  updated: '2026-12-04',
+  updated: '2026-12-13',
   card: { rank: 15, name: 'MIDI tick calculator', summary: 'Ticks to milliseconds, bar:beat:tick, tempo in µs and note lengths for any PPQ.' },
   related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/bpm-delay-calculator/', '/music-data-structures/', '/tools/midi-tempo-changer/'],
   scripts: ['/assets/tools/midi-tick-calculator.mjs'],
@@ -27,7 +27,7 @@ export default {
 </div><p id="t-tempo" class="calc-out">${TEMPO} µs per quarter note · 1 tick = ${fmt(ticksToMs(1, PPQ, TEMPO), 4)} ms</p></fieldset>
 <fieldset><legend>Ticks → time</legend>
 <label for="t-ticks">Ticks</label><input id="t-ticks" type="number" min="0" step="1" value="1920" inputmode="numeric">
-<output id="t-ticks-out" class="calc-out" for="t-ticks" aria-live="polite">1920 ticks = 1000 ms · bar 2, beat 1, tick 0</output></fieldset>
+<output id="t-ticks-out" class="calc-out" for="t-ticks" aria-live="polite">1920 ticks = 2000 ms · bar 2, beat 1, tick 0</output></fieldset>
 <fieldset><legend>Time → ticks</legend>
 <label for="t-ms">Milliseconds</label><input id="t-ms" type="number" min="0" step="any" value="250" inputmode="decimal">
 <output id="t-ms-out" class="calc-out" for="t-ms" aria-live="polite">250 ms = 240 ticks</output></fieldset>
@@ -56,10 +56,12 @@ export default {
 BPM         = 60,000,000 / tempo
 tempo       = 60,000,000 / BPM</code></pre>
 <p>At 480 PPQ and 120 BPM (500,000 µs), one tick is 1.0417 ms and a quarter note is 480 ticks = 500 ms. If a file has no Set Tempo event, players assume 120 BPM. Halve the tempo and every tick lasts twice as long, while the tick counts in the file stay the same. That is why MIDI timing survives tempo changes but needs a tempo map to turn into seconds.</p>
+<h2 id="worked-example">How many milliseconds are 480 MIDI ticks?</h2>
+<p>At 480 PPQ and 120 BPM, 480 ticks equal 500 ms, and 1,920 ticks equal 2,000 ms (one bar in 4/4). Enter the tick count in the calculator above to check either value. At 60 BPM, the same 480 ticks equal 1,000 ms. The conversion assumes a constant tempo over the selected interval.</p>
 <h2 id="tempo-map">When the tempo changes</h2>
 <p>To find the time of a tick in a song with tempo changes, walk the tempo events in order and add up each segment at its own tempo. Event times in a track are deltas, so first add them up to get absolute ticks. For example, at 480 PPQ with 120 BPM until tick 480 and 60 BPM after it, tick 960 is 500 ms + 1000 ms = 1500 ms. The <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> does this for a real file and shows every event’s time, and <a href="/midi-files/">reading and writing MIDI files</a> shows the code.</p>
 <h2 id="bars">Bars, beats and ticks</h2>
 <p>A beat is the time signature’s lower number as a note value. In 4/4 a beat is a quarter (PPQ ticks); in 6/8 a beat is an eighth (PPQ / 2 ticks), so a 6/8 bar at 480 PPQ is 6 × 240 = 1440 ticks. Sequencers usually count bars and beats from 1 and ticks from 0, as this calculator does. The bar calculation assumes a single time signature from the start of the song.</p>
 <h2 id="ppq">Choosing a PPQ</h2>
-<p>A PPQ divisible by 2, 3 and 4 represents straight, dotted and triplet notes exactly. 96 PPQ handles sixteenth triplets (16 ticks) but not 32nd triplets. 480 and 960 PPQ, the common DAW defaults, handle them all down to 64th notes. A higher PPQ only adds timing precision: 960 PPQ at 120 BPM gives about 0.52 ms per tick, already finer than you can hear. The header’s other form, SMPTE division, counts frames and ticks per frame instead and ignores tempo; the division field above decodes both. For delay times in milliseconds, use the <a href="/tools/bpm-delay-calculator/">BPM to ms calculator</a>.</p>`,
+<p>A PPQ divisible by 2, 3 and 4 represents straight, dotted and triplet notes exactly. 96 PPQ handles sixteenth triplets (16 ticks) and 32nd triplets (8 ticks). 480 and 960 PPQ, the common DAW defaults, handle them all down to 64th notes. A higher PPQ only adds timing precision: 960 PPQ at 120 BPM gives about 0.52 ms per tick, already finer than you can hear. The header’s other form, SMPTE division, counts frames and ticks per frame instead and ignores tempo; the division field above decodes both. For delay times in milliseconds, use the <a href="/tools/bpm-delay-calculator/">BPM to ms calculator</a>.</p>`,
 };
