@@ -22,7 +22,7 @@ export default {
   title: 'Online MIDI parser and MIDI file analyzer',
   description:
     'Parse a .mid file online: format, chunks, tracks, channels, tempo map and every event with byte offsets. Export JSON or CSV. Runs in your browser; nothing is uploaded.',
-  updated: '2026-12-05',
+  updated: '2026-12-13',
   card: {
     rank: 2,
     name: 'MIDI file analyzer',
@@ -102,6 +102,9 @@ export default {
 </section>
 <p>No MIDI file at hand? Try the downloads on the <a href="/midi-test-files/">MIDI test files</a> page, or listen to a file in the <a href="/tools/midi-player/">MIDI player with piano roll</a>.</p>
 
+<h2 id="inspect-midi">How to inspect a MIDI file online</h2>
+<ol><li>Choose a .mid or .midi file, paste its bytes, or press Load a sample file above. The Summary reports the format, timing resolution and tempo information.</li><li>To investigate a wrong playback speed, select Tempo, time and key signatures in the Event type menu. The built-in sample includes a change from 100 BPM to 120 BPM, so you can compare the Tick and Time columns before and after the change.</li><li>Filter by track, channel or event type to narrow the results. Download filtered events as CSV for a spreadsheet, or the full parse as JSON for code.</li></ol>
+<p>To hear the same file rather than just inspect its events, use the player link beside the Summary heading. This passes the file to the <a href="/tools/midi-player/">MIDI player</a> in the same tab without uploading it. If the stuck-note check identifies a repairable problem, follow the repair link or open the <a href="/tools/midi-stuck-note-fixer/">stuck-note fixer</a>.</p>
 <h2 id="next-tool">Which tool to use next</h2>
 <p>The analyzer reads the bytes. Use another page on this site for the next job:</p>
 <figure><table>
