@@ -4,7 +4,7 @@ export default {
   order: 68,
   title: 'MIDI stuck note fixer: repair hanging notes',
   description: 'Find and fix stuck MIDI notes in your browser: add missing Note Offs, end repeated Note Ons, release a held sustain pedal and lengthen zero-length notes. No upload.',
-  updated: '2026-12-13',
+  updated: '2026-12-14',
   card: { rank: 28, name: 'MIDI stuck note fixer', summary: 'Find notes that never end in a MIDI file and repair them safely, with every change listed before you download.' },
   related: ['/tools/midi-file-analyzer/', '/midi-troubleshooting/', '/tools/midi-cleanup/', '/tools/midi-player/', '/tools/midi-compare/', '/midi-files/'],
   scripts: ['/assets/tools/midi-stuck-note-fixer.mjs'],
@@ -57,6 +57,9 @@ export default {
 </div>
 <noscript><p>The stuck note fixer needs JavaScript, which runs only in your browser.</p></noscript>
 </section>
+<h2 id="repair-steps">How to fix stuck notes in a MIDI file</h2>
+<ol><li>Choose your file or load the built-in stuck-note sample.</li><li>Check the Problems table for the track, channel, note and start position. Choose a suitable duration for missing Note Off events.</li><li>Press Repair and review the Before and after report. Download the repaired MIDI and audition it before replacing the original.</li></ol>
+<p>If notes hang only during live playback, <a href="#live">check live MIDI troubleshooting</a> before repairing a file.</p>
 <h2 id="causes">Why notes get stuck in a MIDI file</h2>
 <p>MIDI does not store notes as “C4 for one beat”. It stores two separate events: a <strong>Note On</strong> when the key goes down and a <strong>Note Off</strong> when it comes up, each with a channel and a key number. A synthesizer starts a voice at the Note On and keeps it going until it receives a matching Note Off: same channel, same key. If that release never arrives, nothing tells the synth to stop. (A Note On with velocity 0 is also a release; files use it to save space with running status.)</p>
 <div class="table-scroll" role="region" aria-labelledby="snf-causes-cap" tabindex="0"><table class="cv-table"><caption id="snf-causes-cap">The four causes the fixer repairs</caption><thead><tr><th scope="col">Problem</th><th scope="col">What the file contains</th><th scope="col">How it is repaired</th></tr></thead><tbody>
