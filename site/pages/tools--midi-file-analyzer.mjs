@@ -19,10 +19,10 @@ export default {
   path: '/tools/midi-file-analyzer/',
   kind: 'tool',
   order: 52,
-  title: 'Online MIDI parser and MIDI file analyzer',
+  title: 'MIDI File Analyzer Online | Tracks, Notes & Events',
   description:
-    'Parse a .mid file online: format, chunks, tracks, channels, tempo map and every event with byte offsets. Export JSON or CSV. Runs in your browser; nothing is uploaded.',
-  updated: '2026-12-13',
+    'Analyze a MIDI file online: inspect tracks, notes, channels, tempo changes and raw events; export JSON or CSV. Free, private, and no upload.',
+  updated: '2026-12-14',
   card: {
     rank: 2,
     name: 'MIDI file analyzer',
@@ -31,8 +31,9 @@ export default {
   related: ['/midi-files/', '/midi-messages/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-compare/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-file-analyzer.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
-  content: `<h1>MIDI file analyzer and parser</h1>
-<p>Open a Standard MIDI File to see how it is built: its format, chunk layout, timing resolution, tempo map, tracks and channels, and a searchable list of every event with its byte position. Download the whole parse as JSON or the events as CSV. The file is read and decoded by this page on your device. It is never uploaded.</p>
+  content: `<h1>Online MIDI file analyzer</h1>
+<p>Open a .mid or .midi file to inspect its format, tracks, channels, notes, tempo map and searchable event list with byte offsets. Export the full parse as JSON or events as CSV. This free MIDI parser runs on your device; it never uploads your file.</p>
+<p>Need to listen to a part after inspecting it? Open the file in the <a href="/tools/midi-player/">online MIDI player</a>. If the analyzer finds notes that never stop, use the <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> to review and repair the listed events.</p>
 <section class="tool mfa" id="mfa" aria-label="MIDI file analyzer">
 <div class="dropzone" id="mfa-drop">
 <label for="mfa-file">Choose a MIDI file (.mid, .midi or .rmi)</label>
@@ -103,8 +104,7 @@ export default {
 <p>No MIDI file at hand? Try the downloads on the <a href="/midi-test-files/">MIDI test files</a> page, or listen to a file in the <a href="/tools/midi-player/">MIDI player with piano roll</a>.</p>
 
 <h2 id="inspect-midi">How to inspect a MIDI file online</h2>
-<ol><li>Choose a .mid or .midi file, paste its bytes, or press Load a sample file above. The Summary reports the format, timing resolution and tempo information.</li><li>To investigate a wrong playback speed, select Tempo, time and key signatures in the Event type menu. The built-in sample includes a change from 100 BPM to 120 BPM, so you can compare the Tick and Time columns before and after the change.</li><li>Filter by track, channel or event type to narrow the results. Download filtered events as CSV for a spreadsheet, or the full parse as JSON for code.</li></ol>
-<p>To hear the same file rather than just inspect its events, use the player link beside the Summary heading. This passes the file to the <a href="/tools/midi-player/">MIDI player</a> in the same tab without uploading it. If the stuck-note check identifies a repairable problem, follow the repair link or open the <a href="/tools/midi-stuck-note-fixer/">stuck-note fixer</a>.</p>
+<ol><li>Choose a MIDI file, paste its bytes, or load a sample. Check the Summary for format, timing resolution and tempo.</li><li>For wrong playback speed, <a href="/tools/midi-file-analyzer/?example=tempo-changes.mid&amp;events=timing">open the tempo-change example</a>. Use the Tempo, time and key signatures filter and compare the Tick and Time columns.</li><li>Filter by track, channel or event type, then download filtered events as CSV or the full parse as JSON.</li></ol>
 <h2 id="next-tool">Which tool to use next</h2>
 <p>The analyzer reads the bytes. Use another page on this site for the next job:</p>
 <figure><table>
