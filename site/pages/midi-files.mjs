@@ -20,7 +20,7 @@ export default {
   path: '/midi-files/',
   kind: 'guide',
   order: 20,
-  title: 'MIDI file format explained: how to open and read .mid files',
+  title: 'MIDI file format: open and read .mid files',
   description: 'Learn how to open and read MIDI files, compare MIDI type 0 and type 1, and understand chunks and delta times with playable examples and a tested reader.',
   updated: '2026-12-14',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
