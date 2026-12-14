@@ -20,15 +20,18 @@ export default {
   path: '/midi-files/',
   kind: 'guide',
   order: 20,
-  title: 'MIDI file format explained: chunks and delta times',
-  description: 'The Standard MIDI File format explained byte by byte: MThd and MTrk chunks, formats 0–2, delta times, meta events, and a tested reader and writer.',
-  updated: '2026-12-07',
+  title: 'MIDI file format explained: how to open and read .mid files',
+  description: 'Learn how to open and read MIDI files, compare MIDI type 0 and type 1, and understand chunks and delta times with playable examples and a tested reader.',
+  updated: '2026-12-14',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
   related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/', '/tools/midi-compare/'],
   content: `<h1>Standard MIDI File format</h1>
 <p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
 <p class="answer-brief"><strong>In brief:</strong> a Standard MIDI File is a header chunk followed by track chunks. Each event carries a delta time in ticks, and the header sets how many ticks make a quarter note. The smallest complete example is below. To see the same bytes with their offsets, open a file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, or hear the one-beat example in the <a href="/tools/midi-player/?example=middle-c-one-beat.mid">MIDI player</a>.</p>
+<h2 id="open-midi">How do I open a MIDI file?</h2>
+<p>A MIDI file contains note, timing and instrument instructions rather than recorded sound. To listen without installing a DAW, open it in the <a href="/tools/midi-player/">free online MIDI player and viewer</a>. To inspect its format, tracks and individual messages, use the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Both tools process the file in your browser.</p>
+<p>Try the same original example in two ways: <a href="/tools/midi-player/?example=middle-c-one-beat.mid">hear and see middle C</a>, then <a href="/tools/midi-file-analyzer/?example=middle-c-one-beat.mid">inspect its bytes</a>. At 120 BPM and 480 ticks per quarter note, this note lasts 0.5 seconds. If you need separate instrument files rather than a single mixed track, use the <a href="/tools/midi-track-splitter/">MIDI channel splitter</a>.</p>
 <h2 id="example">A one-beat middle C</h2>
 <pre><code>4D 54 68 64 00 00 00 06 00 00 00 01 01 E0
 4D 54 72 6B 00 00 00 14
