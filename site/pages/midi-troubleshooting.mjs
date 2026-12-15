@@ -25,7 +25,7 @@ export default {
   order: 110,
   title: 'MIDI troubleshooting: stuck notes, no sound',
   description: 'Fix MIDI problems step by step: no sound, stuck notes, wrong octaves, latency, doubled notes, missing devices, Web MIDI errors and files importing at the wrong tempo.',
-  updated: '2026-12-04',
+  updated: '2026-12-15',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
   related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/tools/midi-tempo-changer/', '/tools/midi-player/'],
   content: `<h1>MIDI troubleshooting</h1>
@@ -36,6 +36,7 @@ export default {
 <li>The <a href="/tools/midi-player/">MIDI player</a> to hear a file without your DAW’s settings in the way.</li>
 <li>The <a href="/tools/midi-cc-chart/">CC chart</a> to decode controller numbers.</li>
 </ul>
+<p><strong>How do I troubleshoot a MIDI file?</strong> First try the file in the <a href="/tools/midi-player/">online MIDI player</a>. If it plays but behaves differently in your DAW, compare its tracks, channels and tempo in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. For notes that never end, use the <a href="/tools/midi-stuck-note-fixer/">stuck note fixer</a> to inspect and repair a copy. If the problem happens with a live keyboard rather than a file, start with the <a href="/web-midi-api/#monitor">MIDI monitor</a>.</p>
 <figure><table>
 <thead><tr><th>Symptom</th><th>Check first</th></tr></thead>
 <tbody>
@@ -65,7 +66,7 @@ ${issue('no-sound', 'No sound', {
 <li>Open the <a href="/web-midi-api/#monitor">monitor</a> and press a key. If nothing appears, the problem is upstream: the cable, the port or the device (see <a href="#devices">device not listed</a>).</li>
 <li>Read the channel in the monitor’s output (<code>channel=1</code>) and compare it with the receiver’s setting.</li>
 <li>For a file, open it in the <a href="/tools/midi-file-analyzer/">analyzer</a>. Check which channels carry notes, whether each has a Program Change, and whether CC 7 or CC 11 is set to 0.</li>
-<li>Play the file in the <a href="/tools/midi-player/">MIDI player</a>. If it sounds there, the file is fine and the problem is in your DAW or synth setup.</li>
+<li>Play the file in the <a href="/tools/midi-player/">MIDI player</a>. If it sounds there, the file contains playable notes; compare the receiving instrument, channels and DAW settings. Successful playback does not prove that every event is valid or that every device supports the file.</li>
 </ol>`,
   fix: '<p>Select the right port, set matching channels (or set the instrument to “omni”/any channel), assign an instrument, and send <code>Bn 07 64</code> (volume 100). On a keyboard with built-in sounds used with a DAW, turn Local Off <em>and</em> enable the DAW’s MIDI echo/thru, or turn Local On and disable the echo, but not both (see <a href="#doubled">doubled notes</a>).</p>',
 })}
