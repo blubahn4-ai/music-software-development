@@ -1,0 +1,52 @@
+name: Read-only organic sprint live verification
+on:
+  push:
+    branches: [audit/organic-sprint-live-20261215]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public content, metadata and disabled visitor counting
+        run: |
+          python3 - <<'PY'
+          import urllib.request, time, re, json
+          from html import unescape
+          from html.parser import HTMLParser
+          origin = 'https://music-software-development.com'
+          pages = {
+              '/': ('MIDI programming guides and free browser MIDI tools', 'Compose or edit MIDI online', 'WebSite'),
+              '/tools/step-sequencer/': ('Online MIDI composer and 16-step sequencer', 'Set every other step to Rest', 'WebApplication'),
+              '/midi-troubleshooting/': ('MIDI troubleshooting: stuck notes, no sound', 'How do I troubleshoot a MIDI file?', 'TechArticle'),
+              '/web-audio-synthesizer/': ('Web Audio API oscillator and synthesizer tutorial', 'What is a Web Audio API oscillator?', 'TechArticle'),
+              '/tools/midi-chord-generator/': ('Free MIDI chord generator and progression builder', 'What is a MIDI chord? Try C major', 'WebApplication'),
+              '/tools/midi-player/': ('MIDI player online – free piano roll MIDI viewer', 'Quick answers', 'WebApplication'),
+          }
+          for attempt in range(15):
+              failures=[]
+              for path,(title,marker,kind) in pages.items():
+                  url=origin+path
+                  try:
+                      req=urllib.request.Request(url,headers={'User-Agent':'msd-owner-read-only-verification/1.0','Cache-Control':'no-cache'})
+                      with urllib.request.urlopen(req,timeout=10) as resp:
+                          html=resp.read().decode('utf-8')
+                          status=resp.status
+                          final=resp.geturl()
+                          noindex_header='noindex' in resp.headers.get('X-Robots-Tag','').lower()
+                      titles=re.findall(r'<title>(.*?)</title>',html,re.S)
+                      canonical='<link rel="canonical" href="'+url+'">' in html
+                      blocks=[json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>',html,re.S)]
+                      kinds=[x.get('@type') for x in blocks]
+                      off='data-usage-counting="on"' not in html
+                      correct=status==200 and final==url and titles==[title+' | Music Software Development'] and marker in html and canonical and kind in kinds and off and not noindex_header and 'name="robots" content="noindex' not in html
+                      print('LIVE',path,'status',status,'title',repr(titles),'marker',marker in html,'canonical',canonical,'schema',kinds,'counting_off',off, 'PASS' if correct else 'FAIL',flush=True)
+                      if not correct: failures.append(path)
+                  except Exception as e:
+                      failures.append(path); print('RETRY',path,str(e),flush=True)
+              if not failures: break
+              time.sleep(10)
+          else: raise SystemExit('Failed checks: '+', '.join(failures))
+          print('PASS: all six public pages, exact titles, new copy, canonicals, JSON-LD and counting off',flush=True)
+          PY
