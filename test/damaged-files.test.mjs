@@ -181,3 +181,16 @@ test('titles: the site name is added only while the whole title fits in 60 chara
   const long = 'MIDI File Analyzer Online | Tracks, Notes & Events';
   assert.equal(documentTitle(long), long);
 });
+
+test('handoff: every module that calls a shared browser helper also imports it', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const helpers = ['sendFile', 'takeFile', 'toolLinks', 'addPlayResultLink', 'damageNotice', 'reveal', 'errorMessage', 'parseSmf'];
+  for (const name of (await readdir('src/tools')).filter((f) => f.endsWith('.mjs'))) {
+    const code = await readFile(`src/tools/${name}`, 'utf8');
+    for (const h of helpers) {
+      if (!new RegExp(`(?<![.\\w])${h}\\(`).test(code)) continue;
+      const known = new RegExp(`import \\{[^}]*\\b${h}\\b[^}]*\\}|(?:function|const) (?:\\{[^}]*)?\\b${h}\\b`).test(code);
+      assert.ok(known, `${name} calls ${h}() without importing it`);
+    }
+  }
+});

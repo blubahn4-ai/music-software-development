@@ -2,7 +2,7 @@
 import { noteName, parseSmf } from '../lib/smf.mjs';
 import { track } from '../usage.mjs';
 import { damageNotice, reveal } from './file-tool.mjs';
-import { addPlayResultLink, toolLinks } from './handoff.mjs';
+import { addPlayResultLink, sendFile, toolLinks } from './handoff.mjs';
 import {
   PAGE_SIZE, analyze, bindFilePicker, channelLabel, chunkLayout, errorMessage, eventRows, exampleName, filterEvents, formatBytes, formatTime, hex, makeSampleMidi, nextFrame, noteLabel, parsePastedBytes, programLabel, readMidiFile, rowCells, stuckNoteReport, toCsv, toJson,
 } from './midi-file-analyzer.mjs';
