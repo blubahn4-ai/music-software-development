@@ -11,6 +11,12 @@ export function reveal(element) {
   if (box.top < 0 || box.top > window.innerHeight * 0.6) element.scrollIntoView({ block: 'start' });
 }
 
+/** After a file was handed over by another tool: scrolls to the damage warning or error in `section`, if there is one. */
+export function revealProblem(section) {
+  const problem = [...(section?.querySelectorAll('.file-notice, [role="alert"]') ?? [])].find((el) => el.textContent.trim() && el.getClientRects().length);
+  if (problem) reveal(problem);
+}
+
 /** Lets the same file be chosen again after it was changed on disk (browsers otherwise send no change event). */
 export const allowSameFile = (input) => input.addEventListener('click', () => { input.value = ''; });
 
@@ -48,11 +54,13 @@ export function damageNotice(box, damage, getFile, intro = 'This file is damaged
 /**
  * For tools that edit intact files: a wrong track length does not stop them, but it can hide notes. Says so above
  * `status`, with a link to the repair tool. Does nothing for other file types and on pages with their own notice.
+ * On a page that takes two files, `slot` names the file box, so that each file keeps its own notice.
  */
-export async function warnIfDamaged(file, status) {
+export async function warnIfDamaged(file, status, slot = '') {
   const isMidi = file.bytes[0] === 0x4d && file.bytes[1] === 0x54 && file.bytes[2] === 0x68;
-  let box = status.parentElement.querySelector('.file-notice');
-  if (box && !box.dataset.auto) return;
+  const boxes = [...status.parentElement.querySelectorAll('.file-notice')];
+  if (boxes.some((b) => b.dataset.auto === undefined)) return;
+  let box = boxes.find((b) => b.dataset.auto === slot);
   let damage = [];
   if (isMidi) {
     const { parseSmf } = await import('../lib/smf.mjs'); // already loaded by every MIDI tool
@@ -65,16 +73,23 @@ export async function warnIfDamaged(file, status) {
   }
   if (!box && damage.length) {
     box = Object.assign(document.createElement('div'), { className: 'file-notice' });
-    box.dataset.auto = 'true';
+    box.dataset.auto = slot;
     box.setAttribute('role', 'status');
     status.before(box);
   }
-  if (box) damageNotice(box, damage, () => file, 'This file is damaged, and this tool may not see all of it. Repair a copy first, then open that here.');
+  if (box) damageNotice(box, damage, () => file, `${slot ? file.name : 'This file'} is damaged, and this tool may not see all of it. Repair a copy first, then open that here.`);
 }
 
 /** Wires a file input and a drop zone. onFile receives { name, bytes }. */
 export function fileSource({ input, drop, onFile }) {
   const section = input.closest('section');
+  const status = section?.querySelector('[role="status"]:not(.file-notice)');
+  const single = section?.querySelectorAll('input[type="file"]').length === 1;
+  // Every file goes through here, chosen or handed over, so the damage warning is the same for both.
+  const open = async (file) => {
+    await onFile(file);
+    if (status) await warnIfDamaged(file, status, single ? '' : input.id);
+  };
   const read = async (file) => {
     const size = file.size;
     const problem = size === 0 ? 'is empty (0 bytes), so there is nothing to read' : size > MAX_BYTES ? 'is over 32 MB, far larger than a normal MIDI or MusicXML file, so it was not opened' : '';
@@ -87,12 +102,9 @@ export function fileSource({ input, drop, onFile }) {
       if (alert) alert.textContent = `${file.name} ${problem || `could not be read from your device (${e.message})`}.`;
       return;
     }
-    const status = section?.querySelector('[role="status"]:not(.file-notice)');
-    const chosen = { name: file.name, bytes, source: 'file' };
-    await onFile(chosen);
-    if (status) await warnIfDamaged(chosen, status);
+    await open({ name: file.name, bytes, source: 'file' });
     // Pages that need two files keep their place, so the second one can be chosen.
-    if (status && section.querySelectorAll('input[type="file"]').length === 1) reveal(status);
+    if (status && single) reveal(status);
   };
   allowSameFile(input);
   guardStrayDrops();
@@ -102,13 +114,18 @@ export function fileSource({ input, drop, onFile }) {
   drop.addEventListener('drop', (e) => { e.preventDefault(); const file = e.dataTransfer?.files?.[0]; if (file) read(file); });
   // A file passed from another tool on this site (see handoff.mjs) opens straight away.
   const handed = takeFile();
-  if (handed) setTimeout(() => onFile({ name: handed.name, bytes: handed.bytes, source: 'handoff' }), 0);
+  if (handed) setTimeout(async () => {
+    await open({ name: handed.name, bytes: handed.bytes, source: 'handoff' });
+    revealProblem(section);
+  }, 0);
 }
 
 /** Fetches a file from this site (the generated samples under /downloads/). */
 export async function fetchSample(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`Could not load the sample (HTTP ${res.status}).`);
+  // The samples are intact and replace the open file, so a warning about that file no longer applies.
+  for (const box of document.querySelectorAll('.file-notice[data-auto]')) box.hidden = true;
   return { name: path.split('/').pop(), bytes: new Uint8Array(await res.arrayBuffer()), source: 'sample' };
 }
 

@@ -6,7 +6,7 @@ import {
 } from '../lib/smf.mjs';
 import { errorMessage, hex } from './midi-error.mjs';
 import { takeFile } from './handoff.mjs';
-import { allowSameFile, guardStrayDrops } from './file-tool.mjs';
+import { allowSameFile, guardStrayDrops, revealProblem } from './file-tool.mjs';
 
 export { errorMessage, hex };
 
@@ -532,7 +532,10 @@ export function bindFilePicker({ input, zone, onFile }) {
   });
   // A file passed from another tool on this site (see handoff.mjs) opens straight away.
   const handed = typeof sessionStorage === 'undefined' ? null : takeFile();
-  if (handed) setTimeout(() => onFile(new File([handed.bytes], handed.name), { source: 'handoff' }), 0);
+  if (handed) setTimeout(async () => {
+    await onFile(new File([handed.bytes], handed.name), { source: 'handoff' });
+    revealProblem(input.closest('section'));
+  }, 0);
   // Keep the browser from navigating away to a file dropped next to the zone.
   guardStrayDrops();
 }

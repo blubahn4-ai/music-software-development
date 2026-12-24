@@ -117,6 +117,24 @@ function findChunk(bytes, name, from, to = bytes.length) {
   return -1;
 }
 
+/** Position of the next MTrk with its complete eight-byte header at or after `from`, or -1. */
+function findTrackHeader(bytes, from) {
+  const found = findChunk(bytes, 'MTrk', from);
+  return found !== -1 && found + 8 <= bytes.length ? found : -1;
+}
+
+/**
+ * Length (1 to 7) of a track header cut off by the end of the file, looking no further back than `from`; 0 if none.
+ * Fewer than four letters of the name could be ordinary padding, so they count only when a track is `missing`.
+ */
+function cutOffTrackHeader(bytes, from, missing) {
+  const name = [0x4d, 0x54, 0x72, 0x6b]; // MTrk
+  for (let n = Math.min(7, bytes.length - from); n >= (missing ? 1 : 4); n--) {
+    if (name.slice(0, n).every((b, i) => bytes[bytes.length - n + i] === b)) return n;
+  }
+  return 0;
+}
+
 /** What a file that is not MIDI looks like, from its first bytes, as advice for the person who chose it; or ''. */
 export function identifyNonMidi(bytes) {
   const head = String.fromCharCode(...bytes.subarray(0, 512));
@@ -216,7 +234,7 @@ function readSmf(bytes, recover) {
   const isChunkName = (at) => at + 8 <= bytes.length && /^[\x20-\x7e]{4}$/.test(ascii(at));
   let at = start + 8 + headerLength;
   if (recover && (headerLength < 6 || !isChunkName(at))) {
-    const next = findChunk(bytes, 'MTrk', start + 14);
+    const next = findTrackHeader(bytes, start + 14);
     if (next !== -1 && next !== at) {
       damage.push(`The header length (${headerLength}) is wrong; tracks were found by searching for them.`);
       at = next;
@@ -225,9 +243,10 @@ function readSmf(bytes, recover) {
   while (at + 8 <= bytes.length) {
     if (recover && !isChunkName(at)) {
       // Not a chunk: look for the next track. Padding after the last track is harmless.
-      const next = findChunk(bytes, 'MTrk', at);
+      const next = findTrackHeader(bytes, at);
       if (next === -1) {
-        warnings.push(`${bytes.length - at} byte(s) after the last track were ignored.`);
+        const stray = bytes.length - at - cutOffTrackHeader(bytes, at, tracks.length < trackCount);
+        if (stray) warnings.push(`${stray} byte(s) after the last track were ignored.`);
         break;
       }
       damage.push(`${next - at} stray byte(s) before track ${tracks.length + 1} were skipped.`);
@@ -238,7 +257,14 @@ function readSmf(bytes, recover) {
     const dataStart = at + 8;
     const number = tracks.length + 1;
     if (id !== 'MTrk') {
-      if (dataStart + length > bytes.length) break;
+      if (dataStart + length > bytes.length) {
+        // A length past the end of the file must not hide the tracks after it.
+        const next = recover ? findTrackHeader(bytes, dataStart) : -1;
+        if (next === -1) break;
+        damage.push(`The ${id} block at byte ${at} says it is ${length} bytes, which is past the end of the file; reading went on at the next track.`);
+        at = next;
+        continue;
+      }
       unknownChunks.push({ id, offset: at, length });
       at = dataStart + length;
       continue;
@@ -271,6 +297,12 @@ function readSmf(bytes, recover) {
     if (track.skipped) damage.push(`Track ${number}: ${track.skipped} live-only system message(s), which do not belong in a file, were skipped.`);
     tracks.push({ events: track.events, warnings: track.warnings, length: dataEnd - dataStart, offset: at });
     at = next;
+  }
+  const cutOff = at < bytes.length ? cutOffTrackHeader(bytes, at, tracks.length < trackCount) : 0;
+  if (cutOff) {
+    const text = `The file ends inside the header of track ${tracks.length + 1}: it has only ${cutOff} of the 8 bytes needed (byte ${bytes.length - cutOff}), so that track is missing.`;
+    warnings.push(text);
+    damage.push(text);
   }
   if (tracks.length !== trackCount) {
     const text = `Header declares ${trackCount} track(s); ${tracks.length} track chunk(s) were found.`;

@@ -3,7 +3,7 @@ import { rangeText, transposeSmf, transposedFileName } from './transpose-core.mj
 import { track } from '../usage.mjs';
 import { addPlayResultLink, takeFile } from './handoff.mjs';
 import { errorMessage } from './midi-error.mjs';
-import { allowSameFile, guardStrayDrops, warnIfDamaged } from './file-tool.mjs';
+import { allowSameFile, guardStrayDrops, revealProblem, warnIfDamaged } from './file-tool.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fileInput = $('xp-file');
@@ -141,6 +141,6 @@ downloadButton.addEventListener('click', () => {
 addPlayResultLink(downloadButton, () => (result && loaded ? { bytes: result.bytes, name: transposedFileName(loaded.name, semitones()) } : null));
 // A file passed from another tool on this site (see handoff.mjs) opens straight away.
 const handed = takeFile();
-if (handed) load(Object.assign(new File([handed.bytes], handed.name), { handoff: true }));
+if (handed) load(Object.assign(new File([handed.bytes], handed.name), { handoff: true })).then(() => revealProblem(status.closest('section')));
 
 update();

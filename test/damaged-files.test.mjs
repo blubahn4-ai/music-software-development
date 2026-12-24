@@ -72,6 +72,75 @@ test('extra bytes before the header, stray bytes between tracks and padding at t
   assert.deepEqual(recover(file(header(0, 1), track([...beats(4), ...END]), new Array(16).fill(0))).damage, []);
 });
 
+// Files with empty tracks only: a track that holds nothing but its End of Track event. No notes at all.
+const EMPTY = track(END);
+const ZEROS = [0, 0, 0, 0];
+const emptyTrack = (smf) => smf.tracks[0].events.length === 1 && smf.tracks[0].events[0].metaType === 0x2f;
+
+test('a track header cut off by the end of the file (1 to 7 bytes) is reported and keeps the track before it', () => {
+  for (const zeros of [[], ZEROS, [0], new Array(9).fill(0)]) {
+    for (let n = 1; n <= 7; n++) {
+      const name = `${zeros.length} stray zero(s), ${n} header byte(s)`;
+      const bytes = file(header(1, 2), EMPTY, zeros, EMPTY.slice(0, n));
+      const smf = recover(bytes);
+      assert.equal(smf.tracks.length, 1, name);
+      assert.ok(emptyTrack(smf), name);
+      const text = `it has only ${n} of the 8 bytes needed (byte ${bytes.length - n})`;
+      assert.equal(smf.damage.filter((d) => d.startsWith('The file ends inside the header of track 2:') && d.includes(text)).length, 1, `${name}: ${smf.damage}`);
+      assert.ok(parseSmf(bytes).warnings.some((w) => w.includes(text)), `${name}, strict`);
+    }
+  }
+});
+
+test('a cut-off header is reported even when the file header does not count that track; plain padding is not one', () => {
+  for (const n of [4, 5, 6, 7]) assert.match(recover(file(header(0, 1), EMPTY, ZEROS, EMPTY.slice(0, n))).damage.join(), /ends inside the header of track 2/);
+  for (const padding of [ZEROS, [0x4d], [...ZEROS, 0x4d, 0x54]]) assert.deepEqual(recover(file(header(0, 1), EMPTY, padding)).damage, []);
+  // The eight-byte header is complete and only its data is missing: the track is there, empty.
+  const smf = recover(file(header(1, 2), EMPTY, ZEROS, EMPTY.slice(0, 8)));
+  assert.equal(smf.tracks.length, 2);
+  assert.match(smf.damage.join(), /4 stray byte.*Track 2 says it is 4 bytes but the file ends 4 bytes early/);
+});
+
+test('a cut-off header after a wrong file header length or a wrong track length is reported too', () => {
+  const wrongHeader = header(1, 2);
+  wrongHeader[7] = 200;
+  for (const bytes of [file(wrongHeader, EMPTY, ZEROS, EMPTY.slice(0, 4)), file(header(1, 2), track(END, 0), EMPTY.slice(0, 4)), file(header(1, 2), track(END, 99), ZEROS, EMPTY.slice(0, 6))]) {
+    const smf = recover(bytes);
+    assert.ok(emptyTrack(smf));
+    assert.match(smf.damage.join(), /is wrong.*ends inside the header of track 2/);
+  }
+  assert.throws(() => recover(file(wrongHeader, ZEROS, EMPTY.slice(0, 4))), SmfError); // no track at all
+});
+
+test('a length past the end of the file does not hide the tracks after it', () => {
+  const first = recover(file(header(1, 2), track(END, 0xffffffff), EMPTY));
+  assert.equal(first.tracks.length, 2);
+  assert.match(first.damage.join(), /stored length \(4294967295 bytes\) is wrong/);
+  const last = recover(file(header(1, 2), EMPTY, track(END, 0xffffffff)));
+  assert.equal(last.tracks.length, 2);
+  assert.match(last.damage.join(), /Track 2 says it is 4294967295 bytes/);
+  const unknown = recover(file(header(1, 2), EMPTY, chars('XFIH'), u32(99), EMPTY));
+  assert.equal(unknown.tracks.length, 2);
+  assert.match(unknown.damage.join(), /The XFIH block at byte 26 says it is 99 bytes/);
+});
+
+test('any cut or changed byte in a file of empty tracks gives a result or an SmfError, never another error', () => {
+  const whole = file(header(1, 3), EMPTY, ZEROS, EMPTY, chars('XFIH'), u32(2), [1, 2], EMPTY);
+  const check = (bytes, name) => {
+    for (const options of [{}, { recover: true }]) {
+      try { parseSmf(bytes, options); } catch (e) { assert.ok(e instanceof SmfError, `${name}: ${e.name} ${e.message}`); }
+    }
+  };
+  for (let end = 0; end <= whole.length; end++) {
+    check(whole.slice(0, end), `cut at ${end}`);
+    for (let at = 0; at < end; at++) for (const value of [0, 0x4d, 0x7f, 0xf2, 0xff]) {
+      const changed = whole.slice(0, end);
+      changed[at] = value;
+      check(changed, `cut at ${end}, byte ${at} = ${value}`);
+    }
+  }
+});
+
 test('running status survives a meta event; a live clock byte is skipped only in recover mode', () => {
   const running = file(header(0, 1), track([0, 0x90, 60, 90, 0x60, 60, 0, 0, 0xff, 0x01, 1, 65, 0, 60, 90, 0x60, 60, 0, ...END]));
   assert.equal(extractNotes(parseSmf(running)).length, 2);
@@ -184,7 +253,7 @@ test('titles: the site name is added only while the whole title fits in 60 chara
 
 test('handoff: every module that calls a shared browser helper also imports it', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
-  const helpers = ['sendFile', 'takeFile', 'toolLinks', 'addPlayResultLink', 'damageNotice', 'reveal', 'errorMessage', 'parseSmf'];
+  const helpers = ['sendFile', 'takeFile', 'toolLinks', 'addPlayResultLink', 'damageNotice', 'warnIfDamaged', 'reveal', 'revealProblem', 'errorMessage', 'parseSmf'];
   for (const name of (await readdir('src/tools')).filter((f) => f.endsWith('.mjs'))) {
     const code = await readFile(`src/tools/${name}`, 'utf8');
     for (const h of helpers) {

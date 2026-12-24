@@ -13,6 +13,7 @@ import { join, extname, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
+import { MIDI_TOOLS } from '../src/tools/handoff.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -273,6 +274,47 @@ for (const [label, profile] of profiles) {
   }
   ok(`${label} fixer flow: no page errors`, !fixer.errors.length, fixer.errors.join(' | '));
   await fixer.close();
+
+  // Damaged file: one empty track, four stray zero bytes, then a track header cut off after four letters. No notes.
+  // The warning has to show when the file is chosen and when another tool hands it over, in every tool that takes one.
+  const letters = (t) => [...Buffer.from(t, 'ascii')];
+  const head = (tracks) => [...letters('MThd'), 0, 0, 0, 6, 0, 1, 0, tracks, 1, 0xe0];
+  const emptyTrack = [...letters('MTrk'), 0, 0, 0, 4, 0, 0xff, 0x2f, 0];
+  const damagedFile = { name: 'empty-cut-off.mid', mimeType: 'audio/midi', buffer: Buffer.from([...head(2), ...emptyTrack, 0, 0, 0, 0, ...letters('MTrk')]) };
+  const intactFile = { name: 'empty-intact.mid', mimeType: 'audio/midi', buffer: Buffer.from([...head(1), ...emptyTrack]) };
+  const FAULT = /is damaged[^]*The file ends inside the header of track 2: it has only 4 of the 8 bytes needed/;
+  const visibleNotice = (page) => page.waitForFunction(() => [...document.querySelectorAll('.file-notice')].filter((n) => n.getClientRects().length).map((n) => n.textContent).join(' | '), null, { timeout: 10000 }).then((h) => h.jsonValue(), () => 'no notice');
+  // Tools with their own wording above the list of faults (the repair tool, for one) count by the fault itself.
+  for (const tool of MIDI_TOOLS) {
+    const from = tool.path === '/tools/midi-file-analyzer/' ? '/tools/midi-player/' : '/tools/midi-file-analyzer/';
+    const page = await open(from);
+    await page.setInputFiles('main input[type="file"]', damagedFile);
+    const chosen = await visibleNotice(page);
+    await page.click(`.handoff-links a[href="${tool.path}"]`);
+    await page.waitForURL(`**${tool.path}`);
+    const passed = await visibleNotice(page);
+    // On a phone the notice is far below the top of the page, so the page has to scroll to it.
+    const onScreen = await page.waitForFunction(() => { const n = [...document.querySelectorAll('.file-notice')].find((x) => x.getClientRects().length); const top = n?.getBoundingClientRect().top; return top >= 0 && top < innerHeight * 0.7; }, null, { timeout: 5000 }).then(() => true, () => false);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok(`${label} damaged file handed to ${tool.path}: warning shown`, FAULT.test(chosen) && FAULT.test(passed) && onScreen && wide <= 0 && !page.errors.length, `${onScreen ? '' : 'not on screen: '}${passed}${wide > 0 ? ` || overflow ${wide}px` : ''} ${page.errors.join(' | ')}`);
+    if (tool.path === '/tools/midi-compare/') {
+      await page.setInputFiles('#cmp-b-file', intactFile);
+      await page.waitForFunction(() => /empty-intact/.test(document.getElementById('cmp-b-name').textContent));
+      await page.waitForTimeout(300);
+      const kept = await visibleNotice(page);
+      ok(`${label} damaged file in compare: the warning for file A stays when an intact file B is chosen`, /empty-cut-off\.mid is damaged/.test(kept) && !/empty-intact/.test(kept), kept);
+    }
+    if (tool.path === '/tools/midi-cleanup/') {
+      await page.setInputFiles('#mcl-file', intactFile);
+      const cleared = await page.waitForFunction(() => !document.querySelector('.file-notice:not([hidden])'), null, { timeout: 5000 }).then(() => true, () => false);
+      await page.setInputFiles('#mcl-file', damagedFile);
+      const again = await visibleNotice(page);
+      await page.click('#mcl-sample');
+      const sampled = await page.waitForFunction(() => /cleanup-sample/.test(document.getElementById('mcl-status').textContent) && !document.querySelector('.file-notice:not([hidden])'), null, { timeout: 5000 }).then(() => true, () => false);
+      ok(`${label} damaged file in cleanup: the warning follows the open file`, cleared && FAULT.test(again) && sampled, `cleared by an intact file ${cleared}, shown for a chosen file ${FAULT.test(again)}, cleared by the sample ${sampled}`);
+    }
+    await page.close();
+  }
 
   // On-screen piano: every key is at least 24 px wide (WCAG 2.2 target size).
   const piano = await open('/tools/chord-identifier/');
