@@ -7,6 +7,7 @@ const REPAIR_TOOL = '/tools/midi-stuck-note-fixer/';
 /** Scrolls to a result the visitor asked for when it is off screen: on a phone it opens below the file box. */
 export function reveal(element) {
   const box = element.getBoundingClientRect();
+  element.style.scrollMarginTop = '12px'; // a little air above, so the first line is not cut by the edge
   if (box.top < 0 || box.top > window.innerHeight * 0.6) element.scrollIntoView({ block: 'start' });
 }
 

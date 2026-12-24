@@ -51,4 +51,6 @@ pre, pre code { color: var(--ink); }
 .file-notice { border: 1px solid #ffd166; background: #332c1c; border-radius: .6rem; padding: .6rem 1rem; margin: .8rem 0; overflow-wrap: anywhere; }
 .file-notice p { margin: .3rem 0; color: #ffe9b5; }
 .file-notice ul { margin: .3rem 0; padding-left: 1.2rem; }
-.file-notice a { display: inline-block; min-height: 44px; line-height: 44px; }
+.file-notice a { display: inline-block; padding: .6rem 0; }
+/* Long inline code wraps instead of widening the page on a 320-pixel screen. */
+:not(pre) > code { overflow-wrap: break-word; }
