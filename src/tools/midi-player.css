@@ -123,3 +123,5 @@ html.mp-locked, html.mp-locked body { overflow: hidden; }
 /* Outlined buttons keep readable text on hover (the theme's hover colour is meant for filled buttons). */
 .mp .mp-toggle:enabled:hover, .mp .mp-secondary:enabled:hover, .mp .mp-demo:enabled:hover { background: #2c2a44; border-color: var(--accent); color: var(--accent); }
 .mp .mp-toggle[aria-pressed="true"]:enabled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--paper); }
+#mp-patterns { margin: .6rem 0 1rem; }
+#mp-patterns label { display: block; margin-bottom: .4rem; }

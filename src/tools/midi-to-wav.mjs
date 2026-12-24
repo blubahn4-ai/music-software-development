@@ -25,7 +25,9 @@ if (root) {
       return li;
     }));
     $('m2w-options').hidden = false;
-    status.textContent = `${file.name}: ${song.notes.length} notes on ${song.channels.length} channel(s), ${formatTime(song.duration, 1)}. Choose channels, then render.`;
+    status.textContent = `${file.name}: ${song.notes.length} notes on ${song.channels.length} channel(s), ${formatTime(song.duration, 1)}. Choose channels, then render.` +
+      (song.damage.length ? ' The file is damaged, so only the part that could be read is rendered.' : '') +
+      (song.patternCount > 1 ? ` This format 2 file holds ${song.patternCount} separate patterns; the first is rendered. Save the others as files with the MIDI track splitter.` : '');
   }
   fileSource({ input: $('m2w-file'), drop: $('m2w-drop'), onFile: show });
   $('m2w-sample').addEventListener('click', async () => { try { show(await fetchSample($('m2w-sample-file').value)); } catch (e) { error.textContent = e.message; } });

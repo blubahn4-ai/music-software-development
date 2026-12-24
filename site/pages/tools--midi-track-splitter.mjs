@@ -10,7 +10,7 @@ export default {
   order: 59,
   title: 'MIDI track splitter: split by track or channel',
   description: 'Split a MIDI file into one file per track or per channel, each keeping the tempo and time signatures. Download parts one at a time or as a ZIP. No upload.',
-  updated: '2026-12-12',
+  updated: '2026-12-24',
   card: { rank: 24, name: 'MIDI track splitter', summary: 'Save each track or channel of a MIDI file as its own .mid file, with the tempo map kept.' },
   related: ['/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-track-splitter.mjs'],
@@ -50,7 +50,7 @@ export default {
 <li><strong>The part itself:</strong> by track, every event of that track (notes, controllers, program changes, pitch bend, lyrics); by channel, every channel message on that channel from any track.</li>
 <li><strong>Names:</strong> each file is named after the original, the part number and its track name or General MIDI instrument, for example <code>song-02-channel-2-electric-bass-finger.mid</code>.</li>
 </ul>
-<p>Each part is a format 1 file with two tracks. The ZIP stores the files uncompressed, which keeps it simple and quick to open. Format 2 files are not split, because each of their tracks is already a separate pattern.</p>
+<p>Each part is a format 1 file with two tracks. The ZIP stores the files uncompressed, which keeps it simple and quick to open. In a format 2 file each track is already a separate pattern, so every pattern is saved whole, as a format 0 file with its own tempo.</p>
 <h2 id="uses">Common uses</h2>
 <ul>
 <li>Practise one part: split, then play just that file in the <a href="/tools/midi-player/">MIDI player</a> or render it with the <a href="/tools/midi-to-wav/">MIDI to WAV converter</a>.</li>

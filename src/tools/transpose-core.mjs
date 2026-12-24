@@ -1,5 +1,5 @@
 // Pure transposition logic for the MIDI transposer. No DOM: runs in browsers and in Node tests.
-import { noteName, parseSmf, rewriteSmf } from '../lib/smf.mjs';
+import { noteName, parseSmf, rewriteSmf, writableFormat } from '../lib/smf.mjs';
 
 const MAJOR_KEYS = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'];
 const MINOR_KEYS = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
@@ -55,7 +55,7 @@ export function transposeSmf(input, { semitones = 0, skipDrums = true, outOfRang
   const smf = parseSmf(input);
   const report = {
     semitones,
-    format: smf.format,
+    format: writableFormat(smf),
     trackCount: smf.tracks.length,
     division: smf.division,
     notesTransposed: 0,

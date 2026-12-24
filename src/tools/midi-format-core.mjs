@@ -1,6 +1,6 @@
 // Converts Standard MIDI Files between format 0 (one track) and format 1 (several tracks). No DOM.
 import { parseSmf, eventBytes, textMeta, GM_PROGRAMS } from '../lib/smf.mjs';
-import { writeSmf } from '../lib/smf.mjs';
+import { writeSmf, lastTickOf } from '../lib/smf.mjs';
 
 const isEnd = (e) => e.kind === 'meta' && e.metaType === 0x2f;
 const isName = (e) => e.kind === 'meta' && e.metaType === 0x03;
@@ -20,7 +20,7 @@ export function toFormat0(smf) {
       merged.push({ tick: e.tick, bytes: eventBytes(e), track: t });
     }
   });
-  const last = Math.max(0, ...smf.tracks.flatMap((track) => track.events.map((e) => e.tick)));
+  const last = lastTickOf(smf);
   merged.sort((a, b) => a.tick - b.tick || a.track - b.track);
   return writeSmf({ format: 0, division: smf.division, tracks: [[...merged, { tick: last, bytes: [0xff, 0x2f, 0x00] }]] });
 }
@@ -45,7 +45,7 @@ export function toFormat1(smf) {
       channels.get(e.channel).push(e);
     } else conductor.push(e);
   }
-  const last = Math.max(0, ...events.map(({ e }) => e.tick));
+  const last = lastTickOf(smf);
   const order = (list) => list.map((e, i) => ({ e, i })).sort((a, b) => a.e.tick - b.e.tick || a.i - b.i).map(({ e }) => ({ tick: e.tick, bytes: eventBytes(e) }));
   const tracks = [[...(title ? [{ tick: 0, bytes: eventBytes(title) }] : []), ...order(conductor), { tick: last, bytes: [0xff, 0x2f, 0x00] }]];
   for (const [channel, list] of [...channels.entries()].sort(([a], [b]) => a - b)) {
@@ -57,9 +57,9 @@ export function toFormat1(smf) {
 }
 // #endregion to-format-1
 
-/** Converts bytes to the requested format and reports what changed. */
+/** Converts bytes to the requested format and reports what changed. Damaged files are converted as far as they can be read. */
 export function convertFormat(input, target) {
-  const smf = parseSmf(input);
+  const smf = parseSmf(input, { recover: true });
   const bytes = target === 0 ? toFormat0(smf) : toFormat1(smf);
   const out = parseSmf(bytes);
   const count = (s) => s.tracks.reduce((n, t) => n + t.events.filter((e) => e.kind === 'channel').length, 0);

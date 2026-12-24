@@ -4,7 +4,7 @@
 //   set       – replace the tempo map with one BPM: notes stay on their beats, so their timing in seconds changes.
 //   keep-time – replace the tempo map with one BPM but move every event so it still happens at the same second
 //               (useful before importing into a DAW that ignores tempo maps, or for click-free editing at one tempo).
-import { parseSmf, tempoMap, eventBytes, writeSmf, tempoMeta, summarize } from '../lib/smf.mjs';
+import { parseSmf, tempoMap, eventBytes, writeSmf, tempoMeta, summarize, writableFormat } from '../lib/smf.mjs';
 
 const isTempo = (e) => e.kind === 'meta' && e.metaType === 0x51;
 const MIN_BPM = 4, MAX_BPM = 1000;
@@ -54,7 +54,7 @@ export function changeTempo(input, { mode = 'scale', factor = 1, bpm = 120 } = {
       return events;
     });
   } else throw new RangeError(`Unknown mode ${mode}`);
-  const bytes = writeSmf({ format: smf.format, division: ppq, tracks });
+  const bytes = writeSmf({ format: writableFormat(smf), division: ppq, tracks });
   const after = summarize(parseSmf(bytes));
   const tempos = (s) => s.tempoChanges.map((c) => r2(c.bpm));
   return {

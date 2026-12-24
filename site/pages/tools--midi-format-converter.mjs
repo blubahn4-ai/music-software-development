@@ -12,22 +12,24 @@ export default {
   order: 55,
   title: 'MIDI type 0 vs type 1: compare and convert',
   description: 'What MIDI file format 0, 1 and 2 mean, how to tell them apart from the header bytes, and a free converter between type 0 and type 1 that runs in your browser.',
-  updated: '2026-12-04',
+  updated: '2026-12-24',
   card: { rank: 20, name: 'MIDI format 0/1 converter', summary: 'Convert MIDI files between type 0 (one track) and type 1 (one track per part), with the formats explained.' },
   related: ['/midi-files/', '/tools/midi-file-analyzer/', '/tools/midi-to-musicxml/', '/midi-test-files/', '/midi-troubleshooting/', '/tools/midi-track-splitter/', '/tools/midi-compare/'],
   scripts: ['/assets/tools/midi-format-converter.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI type 0 vs type 1</h1>
-<p>Every Standard MIDI File declares a format, also called a type: 0, 1 or 2. Most software reads both 0 and 1, but some players, keyboards, karaoke machines and drum pedals only accept type 0, and some editors work better with type 1. This page explains the difference and converts between the two in your browser. Files are never uploaded.</p>
+<p>Every Standard MIDI File declares a format, also called a type: 0, 1 or 2. Most software reads both 0 and 1, but some players, keyboards, karaoke machines and drum pedals only accept type 0, and some editors work better with type 1. Choose a file below to see its type, then convert it. Files stay on your device.</p>
 <section class="tool cv" id="fmt" aria-labelledby="fmt-heading">
 <h2 id="fmt-heading">Convert a MIDI file</h2>
 <div class="cv-drop" id="fmt-drop">
-<label for="fmt-file">Choose a MIDI file (.mid or .midi)</label>
-<input id="fmt-file" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi">
+<label for="fmt-file">Choose a MIDI file (.mid, .midi, .kar or .rmi)</label>
+<input id="fmt-file" type="file" accept=".mid,.midi,.kar,.rmi,audio/midi,audio/x-midi">
 <p>Or drag a file onto this box, or try a sample:</p>
 <div class="cv-row"><div><label for="fmt-sample-file">Sample</label><select id="fmt-sample-file">${SAMPLES.map(([f, l]) => `<option value="/downloads/${f}">${l}</option>`).join('')}</select></div><button type="button" id="fmt-sample">Load the sample</button></div>
 </div>
 <p id="fmt-status" role="status" aria-live="polite">Choose a file to see its format.</p>
+<div id="fmt-notice" class="file-notice" role="status" hidden></div>
+<p id="fmt-patterns" hidden>Format 2 files hold separate patterns that must not play together, so they are not merged. <a id="fmt-split" href="/tools/midi-track-splitter/">Save each pattern as its own type 0 file</a> instead.</p>
 <div class="cv-buttons"><button type="button" id="fmt-to0" disabled>Convert to type 0 (one track)</button><button type="button" id="fmt-to1" disabled>Convert to type 1 (one track per channel)</button></div>
 <p id="fmt-error" class="cv-error" role="alert"></p>
 <div id="fmt-report" class="cv-report" hidden>
@@ -63,13 +65,13 @@ ${row(['2', 'One or more', 'Each track is a separate pattern with its own timing
 </ul>
 <p>Channel prefix and port meta events are dropped, because each new track holds one channel. A type 1 file can also be split this way, which is useful when one track holds several channels.</p>
 <h2 id="format-2">Format 2</h2>
-<p>A format 2 file is a set of independent patterns, each with its own tempo, meant to be played one at a time or arranged by the software that made it. Merging the patterns into format 0 or 1 would make them play at the same time, which changes the music, so the converter declines. The <a href="/midi-test-files/#format-2-two-patterns">format 2 test file</a> shows what a player should do with one.</p>
+<p>A format 2 file is a set of independent patterns, each with its own tempo, meant to be played one at a time or arranged by the software that made it. Merging the patterns into format 0 or 1 would make them play at the same time, which changes the music, so the converter declines. The <a href="/tools/midi-track-splitter/">MIDI track splitter</a> saves each pattern as its own type 0 file, with its own tempo, for software that cannot open format 2. The <a href="/midi-test-files/#format-2-two-patterns">format 2 test file</a> shows what a player should do with one.</p>
 <h2 id="problems">When a converted file still will not load</h2>
 <ul>
 <li><strong>The device only reads short names.</strong> Some players need 8.3 file names (<code>SONG01.MID</code>).</li>
 <li><strong>Too many events.</strong> Older hardware has small memory; remove controller data in a DAW.</li>
 <li><strong>SMPTE timing.</strong> Most hardware expects ticks per quarter note; check the division in the analyzer.</li>
-<li><strong>It is not a MIDI file.</strong> RIFF (<code>.rmi</code>) and karaoke files wrap or extend MIDI; the analyzer reads both and shows what is inside.</li>
+<li><strong>The file is damaged or is not MIDI.</strong> A cut-off download can still be converted as far as it can be read, and the converter says what was wrong. If the file is really an MP3, a ZIP or a web page with a .mid name, the error says so. RIFF (<code>.rmi</code>) and karaoke (<code>.kar</code>) files convert normally.</li>
 </ul>
 <p>More fixes are in <a href="/midi-troubleshooting/">MIDI troubleshooting</a>. To turn a file into notation instead, use the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>. The conversion code is the tested module <a href="/assets/tools/midi-format-core.mjs">midi-format-core.mjs</a>.</p>`,
 };

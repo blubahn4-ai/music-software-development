@@ -38,6 +38,7 @@ function entry(item) {
 export default {
   path: '/midi-test-files/',
   kind: 'tool',
+  article: true,
   order: 62,
   title: 'MIDI test files for parsers and players',
   description: `${downloads.length} small, documented MIDI files for testing parsers and players: running status, SMPTE timing, tempo changes, SysEx, 4-byte delta times and more.`,

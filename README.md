@@ -15,9 +15,10 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal and CC7/CC11, speed 25–200%, A–B loop, transpose, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
 | `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
+| `/tools/midi-stuck-note-fixer/` | Repairs missing Note Offs, repeated Note Ons, held sustain and zero-length notes, and rebuilds damaged or cut-off files from the events that can be read |
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
 | `/tools/midi-tempo-changer/` | Scales tempo by percent, sets one BPM, or flattens tempo changes while keeping every note's time |
-| `/tools/midi-track-splitter/` | One .mid per track or channel, each keeping the tempo map; individual downloads or a ZIP |
+| `/tools/midi-track-splitter/` | One .mid per track or channel, each keeping the tempo map, or one per pattern of a format 2 file; individual downloads or a ZIP |
 | `/tools/midi-transposer/` | Transposes a .mid file by semitones, skips drums, updates key signatures, downloads the result |
 | `/tools/midi-chord-generator/` | Diatonic chords and progressions with correct spelling, playback and .mid export |
 | `/tools/midi-cc-chart/` | Searchable chart of all 128 CCs, RPNs, message bytes and copy-as-hex, with `#cc-N` deep links |
@@ -43,7 +44,8 @@ Code shown in the guides comes from `src/examples/` (copied in at build time fro
 - `build.mjs`: static build. It discovers every `site/pages/*.mjs` module, and writes the pages, `_headers` (CSP and security headers), `_redirects`, robots.txt, the sitemap and generated downloads.
 - `site/pages/`: one module per page (`path`, `kind`, `title`, `description`, `card`, `related`, `scripts`, `styles`, `content`).
 - `site/downloads.mjs`: generated MIDI test files, built from code so their bytes can be reviewed and tested.
-- `src/lib/smf.mjs`: the shared Standard MIDI File reader and writer.
+- `src/lib/smf.mjs`: the shared Standard MIDI File reader and writer. `parseSmf(bytes)` is strict; `parseSmf(bytes, { recover: true })` keeps the readable part of a damaged file and lists `damage`. The player, analyzer, format converter and stuck note fixer use recover mode; the other editing tools stay strict and warn (`warnIfDamaged` in `file-tool.mjs`).
+- `src/tools/midi-file-analyzer.mjs` holds analysis helpers that several tools import; the analyzer page's own interface is `midi-file-analyzer-ui.mjs`.
 - `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import (the player's is `player-core.mjs`).
 - `site/demo-songs.mjs`: the player's demo songs, public-domain pieces arranged note by note in code.
 - Page scripts get `<link rel="modulepreload">` for every module they import, computed at build time (`moduleDependencies` in `build.mjs`).

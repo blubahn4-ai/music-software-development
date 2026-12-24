@@ -1,7 +1,7 @@
 // MIDI track and channel splitter. No DOM: runs in browsers and in Node tests.
 // Every exported part keeps the song's timing: the tempo map, time and key signatures, markers and SysEx are copied
 // into a conductor track, so each file plays at the right speed on its own.
-import { parseSmf, eventBytes, writeSmf, textMeta, GM_PROGRAMS } from '../lib/smf.mjs';
+import { parseSmf, eventBytes, writeSmf, textMeta, lastTickOf, singlePattern, GM_PROGRAMS } from '../lib/smf.mjs';
 import { writeStoredZip } from '../lib/zip.mjs';
 
 const isEnd = (e) => e.kind === 'meta' && e.metaType === 0x2f;
@@ -36,7 +36,7 @@ export function listParts(smf, by = 'track') {
 /** One part as a format 1 file: a conductor track with the song-wide events, then the part. */
 export function extractPart(smf, part) {
   if (smf.format === 2) throw new RangeError('Format 2 files hold independent patterns; each track is already a separate song.');
-  const last = Math.max(0, ...smf.tracks.flatMap((t) => t.events.map((e) => e.tick)));
+  const last = lastTickOf(smf);
   const conductor = [];
   const body = [];
   smf.tracks.forEach((t, i) => {
@@ -72,5 +72,22 @@ export function splitMidi(input, { by = 'track', baseName = 'song', keys } = {})
   const chosen = listParts(smf, by).filter((p) => !keys || keys.includes(p.key));
   if (!chosen.length) throw new RangeError(by === 'track' ? 'No track in this file has notes or channel messages.' : 'This file has no channel messages to split.');
   const parts = chosen.map((p) => ({ ...p, file: partFileName(baseName, p), bytes: extractPart(smf, p) }));
+  return { parts, zip: writeStoredZip(parts.map((p) => [p.file, p.bytes])) };
+}
+
+/**
+ * Saves every pattern of a format 2 file as its own format 0 file, event for event, so programs that do not read
+ * format 2 can open them. Returns { parts, zip }.
+ */
+export function splitPatterns(input, { baseName = 'song' } = {}) {
+  const smf = parseSmf(input);
+  if (smf.format !== 2) throw new RangeError('Only format 2 files hold separate patterns.');
+  const parts = smf.tracks.map((t, index) => {
+    const [found] = listParts(singlePattern(smf, index), 'track');
+    const title = t.events.find(isName)?.text?.trim();
+    const part = { key: `p${index}`, by: 'pattern', index, name: title || 'pattern', label: `Pattern ${index + 1}${title ? `: ${title}` : ''}`, notes: found?.notes ?? 0, channels: found?.channels ?? [] };
+    const bytes = writeSmf({ format: 0, division: smf.division, tracks: [t.events.map((e) => ({ tick: e.tick, bytes: eventBytes(e) }))] });
+    return { ...part, file: partFileName(baseName, part), bytes };
+  });
   return { parts, zip: writeStoredZip(parts.map((p) => [p.file, p.bytes])) };
 }
