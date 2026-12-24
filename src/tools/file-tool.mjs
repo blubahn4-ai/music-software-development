@@ -26,14 +26,14 @@ export function guardStrayDrops() {
  * Fills `box` with what parseSmf's recover mode had to work around, and hides it for an intact file.
  * getFile() returns { bytes, name } for the link to the repair tool; leave it out on the repair tool itself.
  */
-export function damageNotice(box, damage, getFile) {
+export function damageNotice(box, damage, getFile, intro = 'This file is damaged. What could be read is shown below; something may be missing.') {
   box.hidden = damage.length === 0;
   if (!damage.length) { box.replaceChildren(); return; }
   const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const list = document.createElement('ul');
   list.append(...damage.slice(0, 8).map((d) => node('li', d)));
   if (damage.length > 8) list.append(node('li', `…and ${damage.length - 8} more.`));
-  const out = [node('p', 'This file is damaged. What could be read is shown below; something may be missing.'), list];
+  const out = [node('p', intro), list];
   if (getFile) {
     const link = Object.assign(node('a', 'Repair a copy in the MIDI stuck note fixer'), { href: REPAIR_TOOL });
     link.addEventListener('click', () => { const f = getFile(); if (f) sendFile(f.bytes, f.name, REPAIR_TOOL); });
@@ -42,6 +42,33 @@ export function damageNotice(box, damage, getFile) {
     out.push(p);
   }
   box.replaceChildren(...out);
+}
+
+/**
+ * For tools that edit intact files: a wrong track length does not stop them, but it can hide notes. Says so above
+ * `status`, with a link to the repair tool. Does nothing for other file types and on pages with their own notice.
+ */
+export async function warnIfDamaged(file, status) {
+  const isMidi = file.bytes[0] === 0x4d && file.bytes[1] === 0x54 && file.bytes[2] === 0x68;
+  let box = status.parentElement.querySelector('.file-notice');
+  if (box && !box.dataset.auto) return;
+  let damage = [];
+  if (isMidi) {
+    const { parseSmf } = await import('../lib/smf.mjs'); // already loaded by every MIDI tool
+    try {
+      parseSmf(file.bytes);
+      damage = parseSmf(file.bytes, { recover: true }).damage;
+    } catch {
+      // The tool shows its own error.
+    }
+  }
+  if (!box && damage.length) {
+    box = Object.assign(document.createElement('div'), { className: 'file-notice' });
+    box.dataset.auto = 'true';
+    box.setAttribute('role', 'status');
+    status.before(box);
+  }
+  if (box) damageNotice(box, damage, () => file, 'This file is damaged, and this tool may not see all of it. Repair a copy first, then open that here.');
 }
 
 /** Wires a file input and a drop zone. onFile receives { name, bytes }. */
@@ -59,8 +86,10 @@ export function fileSource({ input, drop, onFile }) {
       if (alert) alert.textContent = `${file.name} ${problem || `could not be read from your device (${e.message})`}.`;
       return;
     }
-    await onFile({ name: file.name, bytes, source: 'file' });
-    const status = section?.querySelector('[role="status"]');
+    const status = section?.querySelector('[role="status"]:not(.file-notice)');
+    const chosen = { name: file.name, bytes, source: 'file' };
+    await onFile(chosen);
+    if (status) await warnIfDamaged(chosen, status);
     // Pages that need two files keep their place, so the second one can be chosen.
     if (status && section.querySelectorAll('input[type="file"]').length === 1) reveal(status);
   };

@@ -30,7 +30,7 @@ export default {
     summary: 'Inspect the tracks, channels, tempo changes and raw events of any Standard MIDI File, locally in your browser.',
   },
   related: ['/midi-files/', '/midi-messages/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-player/', '/midi-troubleshooting/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-compare/', '/tools/midi-cleanup/'],
-  scripts: ['/assets/tools/midi-file-analyzer.mjs'],
+  scripts: ['/assets/tools/midi-file-analyzer-ui.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
   content: `<h1>Online MIDI file analyzer</h1>
 <p>Open a .mid or .midi file to inspect its format, tracks, channels, notes, tempo map and searchable event list with byte offsets. Export the full parse as JSON or events as CSV. This free MIDI parser runs on your device; it never uploads your file.</p>

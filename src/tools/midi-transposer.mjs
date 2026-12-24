@@ -2,6 +2,8 @@
 import { rangeText, transposeSmf, transposedFileName } from './transpose-core.mjs';
 import { track } from '../usage.mjs';
 import { addPlayResultLink, takeFile } from './handoff.mjs';
+import { errorMessage } from './midi-error.mjs';
+import { allowSameFile, guardStrayDrops, warnIfDamaged } from './file-tool.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fileInput = $('xp-file');
@@ -56,7 +58,7 @@ function update() {
     result = null;
     downloadButton.disabled = true;
     reportBox.hidden = true;
-    status.textContent = `Could not read ${loaded.name}: ${error.message}`;
+    status.textContent = `${loaded.name}: ${errorMessage(error)}`;
     return;
   }
   const r = result.report;
@@ -91,9 +93,12 @@ async function load(file) {
   status.textContent = `Reading ${file.name}…`;
   loaded = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), source: file.handoff ? 'handoff' : 'file' };
   update();
+  await warnIfDamaged(loaded, status);
   track('midi-transposer', result ? 'load' : 'error', loaded.source);
 }
 
+allowSameFile(fileInput);
+guardStrayDrops();
 fileInput.addEventListener('change', () => load(fileInput.files[0]));
 for (const type of ['dragenter', 'dragover']) {
   drop.addEventListener(type, (event) => {

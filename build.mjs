@@ -73,13 +73,20 @@ function breadcrumbTrail(page) {
   return trail;
 }
 
+/** The site name follows the title only while both fit in 60 characters, so search results do not cut the title off. */
+export function documentTitle(title) {
+  const full = title + ' | ' + SITE_NAME;
+  return full.length <= 60 ? full : title;
+}
+
 function structuredData(page) {
   const url = origin + page.path;
   const publisher = { '@type': 'Organization', name: SITE_NAME, url: origin + '/' };
   const blocks = [];
   if (page.kind === 'home') {
     blocks.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: origin + '/', description: page.description });
-  } else if (page.kind === 'guide') {
+  } else if (page.kind === 'guide' || page.article) {
+    // `article`: a page listed with the tools that has no script to run, such as the test-file downloads.
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'TechArticle',
@@ -181,7 +188,7 @@ export function renderPage(page, pages, { indexable, usageCounting = false }) {
   const scripts = (page.scripts ?? []).map((src) => '<script type="module" src="' + src + '"></script>').join('');
   const preloads = [...new Set((page.scripts ?? []).flatMap(moduleDependencies))].map((href) => '<link rel="modulepreload" href="' + href + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
-    page.title + ' | ' + SITE_NAME + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
+    documentTitle(page.title) + '</title><meta name="description" content="' + escapeAttr(page.description) + '">' + seo + social +
     '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/vendor/simple.css"><link rel="stylesheet" href="/assets/style.css">' +
     (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + preloads + (missing ? '' : structuredData(page)) +
     '</head><body' + (indexable && usageCounting && !missing ? ' data-usage-counting="on"' : '') + '><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
