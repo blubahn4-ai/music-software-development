@@ -1,5 +1,5 @@
 import { compareMidi, differencesCsv } from './compare-core.mjs';
-import { errorMessage } from './midi-file-analyzer.mjs';
+import { errorMessage } from './midi-error.mjs';
 import { fileSource, fetchSample, download, facts } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 

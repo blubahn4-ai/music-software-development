@@ -1,11 +1,11 @@
 // MIDI player with a piano roll and a falling-notes view. Pure layout and song-preparation helpers are exported for
 // Node tests; the browser UI starts only when the page contains #mp. Files are read and played on the device only.
-import { GM_PROGRAMS, extractNotes, noteName, parseSmf, tempoMap } from '../lib/smf.mjs';
+import { GM_PROGRAMS, extractNotes, noteName, parseSmf, singlePattern, tempoMap } from '../lib/smf.mjs';
 import {
   barStartTicks, bindFilePicker, errorMessage, exampleName, formatTime, makeSampleMidi, nextFrame, readMidiFile, timeSignatures,
 } from './midi-file-analyzer.mjs';
 import { renderSong } from './wav-core.mjs';
-import { download } from './file-tool.mjs';
+import { damageNotice, download, reveal } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 import { toolLinks, sendFile } from './handoff.mjs';
 import { HIDDEN_LOOKAHEAD_SECONDS, LOOKAHEAD_SECONDS, PreviewSynth, TIMER_MS, lowerBoundByStart, notesInWindow } from './synth.mjs';
@@ -83,9 +83,15 @@ export function fallingGeometry(height) {
 /** y of time `time` in the falling view when the playhead is at `now` (later notes are higher up). */
 export const fallY = (geometry, now, time, pxPerSecond) => geometry.hitY - (time - now) * pxPerSecond;
 
-/** Parses bytes and prepares everything the player needs. Throws SmfError for unreadable files. */
-export function prepareSong(bytes) {
-  const smf = parseSmf(bytes);
+/**
+ * Parses bytes and prepares everything the player needs. Damaged files are read as far as possible (`damage` says
+ * what was wrong); SmfError is thrown only when nothing is readable. The tracks of a format 2 file are independent
+ * patterns that must not sound together, so one is prepared at a time: `pattern` (0-based) of `patternCount`.
+ */
+export function prepareSong(bytes, { pattern = 0 } = {}) {
+  const file = parseSmf(bytes, { recover: true });
+  const patternCount = file.format === 2 ? file.tracks.length : 1;
+  const smf = patternCount > 1 ? singlePattern(file, Math.min(pattern, patternCount - 1)) : file;
   const map = tempoMap(smf);
   const notes = extractNotes(smf, map);
   const { pedalled } = applyPlayback(smf, notes, map);
@@ -118,6 +124,8 @@ export function prepareSong(bytes) {
       : [];
   return {
     smf,
+    damage: file.damage,
+    patternCount,
     notes,
     duration,
     soundDuration: Math.max(duration, lastSound),
@@ -408,6 +416,8 @@ function initPlayer(root) {
   const status = $('mp-status');
   const alert = $('mp-error');
   const ui = $('mp-ui');
+  const notice = $('mp-notice');
+  const patternSelect = $('mp-pattern');
   const stage = $('mp-stage');
   const canvas = $('mp-roll');
   const playButton = $('mp-play');
@@ -753,14 +763,14 @@ function initPlayer(root) {
     }
   }
 
-  async function load(bytes, name, from = 'file') {
+  async function load(bytes, name, from = 'file', pattern = 0) {
     stop();
     alert.replaceChildren();
     status.textContent = `Reading ${name}…`;
     await nextFrame();
     const started = performance.now();
     try {
-      song = prepareSong(bytes);
+      song = prepareSong(bytes, { pattern });
     } catch (error) {
       song = null;
       ui.hidden = true;
@@ -768,6 +778,7 @@ function initPlayer(root) {
       const p = document.createElement('p');
       p.textContent = errorMessage(error);
       alert.append(p);
+      if (from === 'file') reveal(alert);
       track('midi-player', 'error', from);
       return;
     }
@@ -784,6 +795,9 @@ function initPlayer(root) {
     describeLoop();
     counted = false;
     track('midi-player', 'load', from);
+    damageNotice(notice, song.damage, () => ({ bytes: fileBytes, name: fileName }));
+    $('mp-patterns').hidden = song.patternCount < 2;
+    patternSelect.replaceChildren(...Array.from({ length: song.patternCount }, (_, i) => new Option(`Pattern ${i + 1} of ${song.patternCount}`, String(i), i === pattern, i === pattern)));
     wavStatus.textContent = '';
     // The analyzer can open this site's test files directly; other files have to be chosen there again.
     const example = from === 'example' || from === 'demo' ? exampleName(name) : null;
@@ -806,7 +820,13 @@ function initPlayer(root) {
     describeCanvas();
     buildMixer();
     resize();
-    status.textContent = `Loaded ${name}${readMs > 400 ? ` in ${(readMs / 1000).toFixed(1)} s` : ''}. Press Play or the space bar.`;
+    status.textContent = `Loaded ${name}${readMs > 400 ? ` in ${(readMs / 1000).toFixed(1)} s` : ''}. ` +
+      (song.notes.length ? 'Press Play or the space bar.' : 'It has no notes to play; the analyzer shows what it does contain.');
+    if (from === 'file' || from === 'sample') {
+      // Focus leaves the file box, where the space bar would open the file chooser again instead of playing.
+      if (pattern === 0) playButton.focus({ preventScroll: true });
+      reveal(ui);
+    }
   }
 
   function describeCanvas() {
@@ -885,6 +905,10 @@ function initPlayer(root) {
         track('midi-player', 'error', meta?.source ?? 'file');
       }
     },
+  });
+  patternSelect.addEventListener('change', async () => {
+    await load(fileBytes, fileName, source, Number(patternSelect.value));
+    patternSelect.focus({ preventScroll: true });
   });
   $('mp-sample').addEventListener('click', () => load(makeSampleMidi(), 'sample-song.mid', 'sample'));
 
@@ -1127,8 +1151,9 @@ function initPlayer(root) {
     const target = e.target;
     if (target.closest?.('textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     if (target.matches?.('input') && !target.matches('input[type="range"], input[type="checkbox"], input[type="file"]')) return;
-    // Let focused controls keep their own keys: Space activates buttons and links, arrows move sliders.
-    if (action === 'play' && target.closest?.('button, a, summary, input')) return;
+    // Let focused controls keep their own keys: Space activates buttons and links, arrows move sliders. Sliders have
+    // no use for Space, and nothing uses K, so those always play or pause.
+    if (action === 'play' && e.key === ' ' && target.closest?.('button, a, summary, input:not([type="range"])')) return;
     if (['back', 'forward', 'prevBar', 'nextBar', 'start', 'end'].includes(action) && target.matches?.('input[type="range"]')) return;
     // Home and End scroll the page unless the player has the focus or fills the screen.
     if ((action === 'start' || action === 'end') && !root.contains(target) && !isFull()) return;

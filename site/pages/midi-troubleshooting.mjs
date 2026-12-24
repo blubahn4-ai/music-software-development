@@ -25,9 +25,9 @@ export default {
   order: 110,
   title: 'MIDI troubleshooting: stuck notes, no sound',
   description: 'Fix MIDI problems step by step: no sound, stuck notes, wrong octaves, latency, doubled notes, missing devices, Web MIDI errors and files importing at the wrong tempo.',
-  updated: '2026-12-15',
+  updated: '2026-12-24',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
-  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/tools/midi-tempo-changer/', '/tools/midi-player/'],
+  related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-stuck-note-fixer/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/tools/midi-tempo-changer/', '/tools/midi-player/'],
   content: `<h1>MIDI troubleshooting</h1>
 <p>MIDI faults are easiest to find when you look at the bytes rather than at the sound. Each section below goes from the symptom to the likely causes, how to check each one, and the fix. The checks use free tools on this site:</p>
 <ul>
@@ -48,6 +48,7 @@ export default {
 <tr><td><a href="#devices">Device not listed</a></td><td>Operating system’s MIDI device list, cable, drivers, another app holding the port</td></tr>
 <tr><td><a href="#web-midi">Web MIDI errors in the browser</a></td><td>Browser support, HTTPS, permission</td></tr>
 <tr><td><a href="#file-import">File imports wrong</a></td><td>Format 0 vs 1, tempo events, PPQ</td></tr>
+<tr><td><a href="#wont-open">File will not open, or part of it is missing</a></td><td>Is it really a MIDI file? Then check for a cut-off download or a wrong track length.</td></tr>
 <tr><td><a href="#wrong-tempo">MIDI imports at the wrong tempo</a></td><td>Starting BPM and tempo changes in the analyzer, then the DAW’s tempo import</td></tr>
 <tr><td><a href="#controllers">Knobs or pedals do nothing</a></td><td>CC number and channel, the receiver’s mapping</td></tr>
 </tbody></table></figure>
@@ -167,6 +168,18 @@ ${issue('file-import', 'MIDI files that import incorrectly', {
 </ul>`,
   check: '<p>Open the file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Inspect the header (format, track count, division), then the tempo events, channels and Program Changes, and compare them with what the importer did. Then play it in the <a href="/tools/midi-player/">MIDI player</a> to hear the file as written.</p>',
   fix: '<p>Use your DAW’s “split by channel” option for format 0 files, or re-export as format 1. Enable “import tempo” (or the equivalent) in the DAW; the <a href="#wrong-tempo">wrong tempo walkthrough</a> below shows how to check it. Add Program Changes at tick 0 for each channel. If you are writing the exporter, check it against the <a href="/midi-files/#pitfalls">MIDI file pitfalls</a>, and test your reader with the <a href="/midi-test-files/">MIDI test files</a>.</p>',
+})}
+
+${issue('wont-open', 'MIDI file will not open or is damaged', {
+  symptom: 'a program reports an invalid or corrupt MIDI file, or opens it with tracks or an ending missing.',
+  causes: `<ul>
+<li><strong>It is not MIDI.</strong> An MP3, a ZIP archive or a saved web page can carry a .mid name. A MIDI file normally starts with the four letters <code>MThd</code> (bytes <code>4D 54 68 64</code>), or with <code>RIFF</code> in an .rmi file.</li>
+<li><strong>The download or copy stopped early.</strong> The last track is shorter than its stored length, and later tracks may be missing.</li>
+<li><strong>Wrong track length.</strong> A program that closed while recording can leave the length at zero, so readers skip the notes that follow.</li>
+<li><strong>Format 2.</strong> The file is intact, but the program reads only formats 0 and 1.</li>
+</ul>`,
+  check: '<p>Open the file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. If it is damaged, a notice lists every fault with its track or byte position. If it is not MIDI, the message names the file type where it can be recognized.</p>',
+  fix: '<p>Download or export the file again if you can. Otherwise open it in the <a href="/tools/midi-stuck-note-fixer/#damaged">MIDI stuck note fixer</a>, press Repair and save the copy, which holds every event that could be read. For a format 2 file, use the <a href="/tools/midi-track-splitter/">track splitter</a> to save each pattern as a format 0 file.</p>',
 })}
 
 <h2 id="wrong-tempo">MIDI imports at the wrong tempo</h2>

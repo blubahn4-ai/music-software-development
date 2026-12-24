@@ -1,19 +1,19 @@
-import { splitMidi } from './split-core.mjs';
+import { splitMidi, splitPatterns } from './split-core.mjs';
 import { parseSmf } from '../lib/smf.mjs';
-import { errorMessage } from './midi-file-analyzer.mjs';
+import { errorMessage } from './midi-error.mjs';
 import { fileSource, fetchSample, download, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = $('spl');
 if (root) {
-  let loaded = null, result = null;
+  let loaded = null, result = null, patterns = false; // patterns: a format 2 file, saved one pattern per file
   const error = $('spl-error'), status = $('spl-status'), list = $('spl-parts');
   function run() {
     if (!loaded) return;
     error.textContent = '';
     try {
-      result = splitMidi(loaded.bytes, { by: $('spl-by').value, baseName: loaded.name });
+      result = patterns ? splitPatterns(loaded.bytes, { baseName: loaded.name }) : splitMidi(loaded.bytes, { by: $('spl-by').value, baseName: loaded.name });
     } catch (e) {
       result = null;
       $('spl-report').hidden = true;
@@ -33,12 +33,20 @@ if (root) {
     }));
     $('spl-report').hidden = false;
     track('midi-track-splitter', 'run', loaded.source);
-    status.textContent = `${loaded.name}: ${result.parts.length} part(s). Each file keeps the song's tempo map and time signatures.`;
+    status.textContent = patterns
+      ? `${loaded.name} is a format 2 file: ${result.parts.length} separate pattern(s). Each is saved as a format 0 file with its own tempo, which other programs can open.`
+      : `${loaded.name}: ${result.parts.length} part(s). Each file keeps the song's tempo map and time signatures.`;
   }
   // A format 0 file has a single track, so splitting by channel is the only useful choice.
   const use = (f) => {
     loaded = f;
-    try { if (parseSmf(f.bytes).format === 0) $('spl-by').value = 'channel'; } catch { /* run() reports the error */ }
+    patterns = false;
+    try {
+      const { format } = parseSmf(f.bytes);
+      if (format === 0) $('spl-by').value = 'channel';
+      patterns = format === 2;
+    } catch { /* run() reports the error */ }
+    $('spl-by').disabled = patterns;
     run();
   };
   fileSource({ input: $('spl-file'), drop: $('spl-drop'), onFile: use });

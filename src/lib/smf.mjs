@@ -110,16 +110,64 @@ function describeMeta(event) {
 
 // ---------------------------------------------------------------- parsing
 
+/** Position of a four-letter chunk name at or after `from` (before `to`), or -1. */
+function findChunk(bytes, name, from, to = bytes.length) {
+  const [a, b, c, d] = Array.from(name, (ch) => ch.charCodeAt(0));
+  for (let i = Math.max(0, from); i + 4 <= to; i++) if (bytes[i] === a && bytes[i + 1] === b && bytes[i + 2] === c && bytes[i + 3] === d) return i;
+  return -1;
+}
+
+/** What a file that is not MIDI looks like, from its first bytes, as advice for the person who chose it; or ''. */
+export function identifyNonMidi(bytes) {
+  const head = String.fromCharCode(...bytes.subarray(0, 512));
+  const text = head.replace(/^\u00ef\u00bb\u00bf/, '').trimStart().toLowerCase();
+  if (head.startsWith('ID3') || (bytes[0] === 0xff && [0xfb, 0xf3, 0xf2, 0xfa].includes(bytes[1]))) return 'It looks like an MP3 recording. Renaming audio to .mid does not turn it into MIDI';
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WAVE') return 'It looks like a WAV recording. Renaming audio to .mid does not turn it into MIDI';
+  if (head.startsWith('OggS') || head.startsWith('fLaC') || head.slice(4, 8) === 'ftyp') return 'It looks like an audio or video recording, which holds sound rather than MIDI notes';
+  if (head.startsWith('PK\u0003\u0004')) return 'It looks like a ZIP archive. Unzip it and open the .mid file inside; if it is a compressed .mxl score, use the MusicXML to MIDI converter';
+  if (text.startsWith('<!doctype html') || text.startsWith('<html')) return 'It is a web page, so the download probably saved an error or sign-in page. Download the .mid file again';
+  if (text.startsWith('<?xml') || text.startsWith('<score-')) return 'It looks like an XML file. If it is a MusicXML score, use the MusicXML to MIDI converter';
+  if (head.startsWith('%PDF')) return 'It is a PDF document';
+  if (bytes.length && bytes.subarray(0, 4096).every((b) => b === 0)) return 'It starts with nothing but zero bytes, so the copy or download probably failed. Get the file again';
+  return '';
+}
+
 /**
  * Parses a Standard MIDI File.
- * Returns { format, trackCount, division, tracks: [{ events, warnings }], warnings, unknownChunks }.
+ * Returns { format, trackCount, division, tracks: [{ events, warnings }], warnings, unknownChunks, damage }.
  * Each event has: tick (absolute), delta, offset (byte position), kind ('channel' | 'meta' | 'sysex'),
  * and the fields for its kind. Channel events keep `status` and `data` so they can be re-written exactly.
+ *
+ * By default a broken event throws SmfError with its byte offset, and `recoverable` on the error says whether
+ * { recover: true } could read part of the file. With { recover: true } the readable part is returned instead:
+ * wrong track lengths are corrected from the next MTrk, stray bytes are skipped and a track is kept up to its first
+ * unreadable event. `damage` then says, in plain sentences, what was wrong ([] for an intact file).
  */
-export function parseSmf(input) {
+export function parseSmf(input, { recover = false } = {}) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (recover) return readSmf(bytes, true);
+  try {
+    return readSmf(bytes, false);
+  } catch (error) {
+    if (error instanceof SmfError) {
+      error.recoverable = false;
+      try {
+        readSmf(bytes, true);
+        error.recoverable = true;
+      } catch {
+        // Nothing readable.
+      }
+    }
+    throw error;
+  }
+}
+
+function readSmf(bytes, recover) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const ascii = (at) => String.fromCharCode(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]);
+  const warnings = [];
+  const damage = [];
+  if (bytes.length === 0) throw new SmfError('The file is empty (0 bytes)');
   if (bytes.length < 14) throw new SmfError('File is too short to be a Standard MIDI File');
   // RIFF-wrapped MIDI (.rmi): find the embedded MThd.
   let start = 0;
@@ -134,97 +182,180 @@ export function parseSmf(input) {
       i += 8 + size + (size & 1);
     }
   }
-  if (ascii(start) !== 'MThd') throw new SmfError('Missing MThd header: this is not a Standard MIDI File', start);
+  if (start + 14 > bytes.length || ascii(start) !== 'MThd') {
+    const found = recover ? findChunk(bytes, 'MThd', 0, Math.min(bytes.length, 65536)) : -1;
+    if (found === -1 || found + 14 > bytes.length) {
+      const hint = identifyNonMidi(bytes);
+      throw new SmfError(`Missing MThd header: this is not a Standard MIDI File${hint ? `. ${hint}` : ''}`, start);
+    }
+    damage.push(`${found} extra byte(s) before the MIDI header were skipped.`);
+    start = found;
+  }
   const headerLength = view.getUint32(start + 4);
-  if (headerLength < 6) throw new SmfError('MThd header is shorter than 6 bytes', start + 4);
+  if (headerLength < 6 && !recover) throw new SmfError('MThd header is shorter than 6 bytes', start + 4);
   const format = view.getUint16(start + 8);
   const trackCount = view.getUint16(start + 10);
   const divisionWord = view.getUint16(start + 12);
-  const warnings = [];
   if (format > 2) warnings.push(`Unknown format ${format}; reading tracks anyway.`);
   if (format === 0 && trackCount !== 1) warnings.push(`Format 0 should have exactly 1 track; the header says ${trackCount}.`);
-  const division =
+  let division =
     divisionWord & 0x8000
       ? { type: 'smpte', framesPerSecond: 256 - (divisionWord >> 8), ticksPerFrame: divisionWord & 0xff }
       : { type: 'ppq', ticksPerQuarter: divisionWord };
-  if (division.type === 'ppq' && division.ticksPerQuarter === 0) throw new SmfError('Time division is 0 ticks per quarter note', start + 12);
+  if (division.type === 'ppq' ? division.ticksPerQuarter === 0 : division.ticksPerFrame === 0) {
+    const message = division.type === 'ppq' ? 'Time division is 0 ticks per quarter note' : 'Time division is 0 ticks per SMPTE frame';
+    if (!recover) throw new SmfError(message, start + 12);
+    damage.push(`${message}, which has no meaning; 480 ticks per quarter note was assumed, so the speed may be wrong.`);
+    division = { type: 'ppq', ticksPerQuarter: 480 };
+  } else if (division.type === 'smpte' && ![24, 25, 29, 30].includes(division.framesPerSecond)) {
+    warnings.push(`SMPTE division uses ${division.framesPerSecond} frames per second; the MIDI file format defines only 24, 25, 29 (29.97 drop-frame) and 30.`);
+  }
 
   const tracks = [];
   const unknownChunks = [];
+  const isChunkName = (at) => at + 8 <= bytes.length && /^[\x20-\x7e]{4}$/.test(ascii(at));
   let at = start + 8 + headerLength;
+  if (recover && (headerLength < 6 || !isChunkName(at))) {
+    const next = findChunk(bytes, 'MTrk', start + 14);
+    if (next !== -1 && next !== at) {
+      damage.push(`The header length (${headerLength}) is wrong; tracks were found by searching for them.`);
+      at = next;
+    }
+  }
   while (at + 8 <= bytes.length) {
+    if (recover && !isChunkName(at)) {
+      // Not a chunk: look for the next track. Padding after the last track is harmless.
+      const next = findChunk(bytes, 'MTrk', at);
+      if (next === -1) {
+        warnings.push(`${bytes.length - at} byte(s) after the last track were ignored.`);
+        break;
+      }
+      damage.push(`${next - at} stray byte(s) before track ${tracks.length + 1} were skipped.`);
+      at = next;
+    }
     const id = ascii(at);
     const length = view.getUint32(at + 4);
     const dataStart = at + 8;
-    let dataEnd = dataStart + length;
-    if (dataEnd > bytes.length) {
-      if (id !== 'MTrk') break;
-      warnings.push(`Track ${tracks.length + 1} says it is ${length} bytes but the file ends ${dataEnd - bytes.length} bytes early.`);
-      dataEnd = bytes.length;
+    const number = tracks.length + 1;
+    if (id !== 'MTrk') {
+      if (dataStart + length > bytes.length) break;
+      unknownChunks.push({ id, offset: at, length });
+      at = dataStart + length;
+      continue;
     }
-    if (id === 'MTrk') tracks.push(parseTrack(bytes, dataStart, dataEnd, tracks.length));
-    else unknownChunks.push({ id, offset: at, length });
-    at = dataStart + length;
+    let dataEnd = Math.min(dataStart + length, bytes.length);
+    let track = parseTrack(bytes, dataStart, dataEnd, tracks.length, recover);
+    let next = dataStart + length;
+    if (recover && (track.error || !track.ended || (next < bytes.length ? !isChunkName(next) : next > bytes.length))) {
+      // Something is off: the stored length may be wrong. The next MTrk (or the end of the file) is the real limit.
+      const found = findChunk(bytes, 'MTrk', dataStart);
+      const limit = found === -1 ? bytes.length : found;
+      const swallowed = limit < dataEnd && (track.error ? track.error.offset >= limit : track.end <= limit);
+      const cutShort = limit > dataEnd && !track.ended;
+      if (swallowed || cutShort) {
+        const again = parseTrack(bytes, dataStart, limit, tracks.length, true);
+        if (swallowed || again.events.length > track.events.length) {
+          damage.push(`Track ${number}: the stored length (${length} bytes) is wrong; ${limit - dataStart} bytes up to ${found === -1 ? 'the end of the file' : 'the next track'} were read.`);
+          track = again;
+          dataEnd = limit;
+          next = limit;
+        }
+      }
+    }
+    if (next > bytes.length) {
+      const early = `Track ${number} says it is ${length} bytes but the file ends ${next - bytes.length} bytes early.`;
+      warnings.push(early);
+      damage.push(early);
+    }
+    if (track.error) damage.push(`${track.error.message.replace(/ \(byte \d+\)$/, '')} at byte ${track.error.offset}; the ${track.events.length} event(s) before it were kept and the rest of the track was not read.`);
+    if (track.skipped) damage.push(`Track ${number}: ${track.skipped} live-only system message(s), which do not belong in a file, were skipped.`);
+    tracks.push({ events: track.events, warnings: track.warnings, length: dataEnd - dataStart, offset: at });
+    at = next;
   }
-  if (tracks.length !== trackCount) warnings.push(`Header declares ${trackCount} track(s); ${tracks.length} track chunk(s) were found.`);
+  if (tracks.length !== trackCount) {
+    const text = `Header declares ${trackCount} track(s); ${tracks.length} track chunk(s) were found.`;
+    warnings.push(text);
+    if (tracks.length < trackCount) damage.push(text);
+  }
   if (tracks.length === 0) throw new SmfError('No MTrk track chunk was found');
-  return { format, trackCount, division, tracks, warnings, unknownChunks, byteLength: bytes.length };
+  if (recover && damage.length && tracks.every((t) => t.events.length === 0)) throw new SmfError('The file is damaged and no events could be read from its tracks');
+  return { format, trackCount, division, tracks, warnings, unknownChunks, damage: recover ? damage : [], byteLength: bytes.length };
 }
 
-function parseTrack(bytes, startOffset, endOffset, index) {
+/** Reads one track. In recover mode an unreadable event ends the track (`error`) instead of throwing. */
+function parseTrack(bytes, startOffset, endOffset, index, recover) {
   const events = [];
   const warnings = [];
   let at = startOffset;
   let tick = 0;
   let running = null;
   let ended = false;
-  while (at < endOffset) {
+  let error = null;
+  let skipped = 0;
+  const fail = (message, offset) => { throw new SmfError(`Track ${index + 1}: ${message}`, offset); };
+  const readEvent = () => {
     const eventOffset = at;
     const delta = decodeVlq(bytes, at);
     at += delta.length;
     tick += delta.value;
-    if (at >= endOffset) throw new SmfError(`Track ${index + 1}: event is cut off after its delta time`, at);
+    if (at >= endOffset) fail('event is cut off after its delta time', at);
     let status = bytes[at];
     if (status < 0x80) {
-      if (running === null) throw new SmfError(`Track ${index + 1}: data byte with no running status`, at);
+      if (running === null) fail('data byte with no running status', at);
       status = running;
     } else at += 1;
 
     if (status === 0xff) {
-      if (at >= endOffset) throw new SmfError(`Track ${index + 1}: meta event is cut off`, at);
+      if (at >= endOffset) fail('meta event is cut off', at);
       const metaType = bytes[at++];
       const len = decodeVlq(bytes, at);
       at += len.length;
-      if (at + len.value > endOffset) throw new SmfError(`Track ${index + 1}: meta event data runs past the end of the track`, at);
+      if (at + len.value > endOffset) fail('meta event data runs past the end of the track', at);
       const data = bytes.slice(at, at + len.value);
       at += len.value;
       events.push(describeMeta({ kind: 'meta', tick, delta: delta.value, offset: eventOffset, metaType, data }));
       if (metaType === 0x2f) {
         ended = true;
         if (at < endOffset) warnings.push(`${endOffset - at} byte(s) after End of Track were ignored.`);
-        break;
       }
     } else if (status === 0xf0 || status === 0xf7) {
       const len = decodeVlq(bytes, at);
       at += len.length;
-      if (at + len.value > endOffset) throw new SmfError(`Track ${index + 1}: system exclusive data runs past the end of the track`, at);
+      if (at + len.value > endOffset) fail('system exclusive data runs past the end of the track', at);
       const data = bytes.slice(at, at + len.value);
       at += len.value;
       events.push({ kind: 'sysex', tick, delta: delta.value, offset: eventOffset, status, data, label: status === 0xf0 ? 'System exclusive' : 'Sysex continuation/escape' });
     } else if (status >= 0x80 && status <= 0xef) {
-      running = status;
       const info = CHANNEL_MESSAGES[status >> 4];
-      if (at + info.length > endOffset) throw new SmfError(`Track ${index + 1}: ${info.label} is cut off`, at);
+      if (at + info.length > endOffset) fail(`${info.label} is cut off`, at);
       const data = Array.from(bytes.slice(at, at + info.length));
-      if (data.some((b) => b > 0x7f)) throw new SmfError(`Track ${index + 1}: ${info.label} has a data byte above 127`, at);
+      if (data.some((b) => b > 0x7f)) fail(`${info.label} has a data byte above 127`, at);
+      running = status;
       at += info.length;
       events.push(channelEvent(tick, delta.value, eventOffset, status, data));
     } else {
-      throw new SmfError(`Track ${index + 1}: unexpected status byte 0x${status.toString(16)}`, at - 1);
+      if (!recover) fail(`unexpected status byte 0x${status.toString(16)}`, at - 1);
+      // Song position, clock and other live messages: step over them and their data bytes.
+      at += status === 0xf2 ? 2 : status === 0xf1 || status === 0xf3 ? 1 : 0;
+      skipped += 1;
+    }
+  };
+  while (at < endOffset && !ended) {
+    if (!recover) {
+      readEvent();
+      continue;
+    }
+    try {
+      readEvent();
+    } catch (e) {
+      if (!(e instanceof SmfError)) throw e;
+      if (!e.message.startsWith('Track ')) e.message = `Track ${index + 1}: ${e.message}`;
+      error = e;
+      break;
     }
   }
   if (!ended) warnings.push('Track has no End of Track event.');
-  return { events, warnings, length: endOffset - startOffset, offset: startOffset - 8 };
+  return { events, warnings, ended, error, skipped, end: at };
 }
 
 function channelEvent(tick, delta, offset, status, data) {
@@ -247,16 +378,17 @@ function channelEvent(tick, delta, offset, status, data) {
 /**
  * Builds a function that converts absolute ticks to seconds.
  * PPQ files use every Set Tempo event from all tracks (format 1 keeps them in track 1, but files vary);
- * the default tempo is 120 BPM. SMPTE files use a fixed tick rate.
+ * the default tempo is 120 BPM. SMPTE files use a fixed tick rate. In format 2 every track is a separate pattern with
+ * its own tempo, so only the events of track `pattern` count.
  */
-export function tempoMap(smf) {
+export function tempoMap(smf, pattern = 0) {
   if (smf.division.type === 'smpte') {
     const fps = smf.division.framesPerSecond === 29 ? 29.97 : smf.division.framesPerSecond;
     const rate = fps * smf.division.ticksPerFrame;
     return { changes: [], ticksToSeconds: (tick) => tick / rate, secondsToTicks: (s) => s * rate };
   }
   const tpq = smf.division.ticksPerQuarter;
-  const tracks = smf.format === 2 ? smf.tracks.slice(0, 1) : smf.tracks;
+  const tracks = smf.format === 2 ? smf.tracks.slice(pattern, pattern + 1) : smf.tracks;
   const raw = tracks
     .flatMap((t) => t.events)
     .filter((e) => e.kind === 'meta' && e.metaType === 0x51 && e.microsecondsPerQuarter)
@@ -305,10 +437,13 @@ export function tempoMap(smf) {
  * Pairs Note On/Off events into notes. A Note On with velocity 0 counts as a Note Off.
  * Overlapping notes on the same channel and pitch are closed first-in, first-out.
  * Notes still sounding when the track ends are closed at the track's last tick (`unterminated: true`).
+ * Without `given` (a tempo map), each pattern of a format 2 file is timed by its own tempo.
  */
-export function extractNotes(smf, map = tempoMap(smf)) {
+export function extractNotes(smf, given) {
   const notes = [];
+  const shared = given ?? tempoMap(smf);
   smf.tracks.forEach((track, trackIndex) => {
+    const map = smf.format === 2 && !given ? tempoMap(smf, trackIndex) : shared;
     const open = new Map();
     let lastTick = 0;
     for (const e of track.events) {
@@ -343,11 +478,27 @@ function makeNote(track, on, endTick, map, unterminated) {
   };
 }
 
-/** Summary statistics used by the analyzer and player. */
+/** The last tick of any track. Ticks never decrease inside a track, so only each last event matters. */
+export function lastTickOf(smf) {
+  let last = 0;
+  for (const t of smf.tracks) if (t.events.length) last = Math.max(last, t.events[t.events.length - 1].tick);
+  return last;
+}
+
+/** One pattern of a format 2 file on its own, still format 2, so tempo and notes come from that track only. */
+export const singlePattern = (smf, index) => ({ ...smf, tracks: [smf.tracks[index]] });
+
+/** The format a changed file can be written in: format 0 allows one track only, and formats above 2 do not exist. */
+export const writableFormat = (smf) => (smf.format > 2 || (smf.format === 0 && smf.tracks.length !== 1) ? 1 : smf.format);
+
+/** Summary statistics used by the analyzer and player. For format 2 the duration is that of the longest pattern. */
 export function summarize(smf) {
   const map = tempoMap(smf);
-  const notes = extractNotes(smf, map);
-  const lastTick = Math.max(0, ...smf.tracks.map((t) => (t.events.length ? t.events[t.events.length - 1].tick : 0)));
+  const notes = extractNotes(smf);
+  const lastTick = lastTickOf(smf);
+  const durationSeconds = smf.format === 2
+    ? Math.max(0, ...smf.tracks.map((t, i) => tempoMap(smf, i).ticksToSeconds(t.events.at(-1)?.tick ?? 0)))
+    : map.ticksToSeconds(lastTick);
   const channels = new Map();
   for (const t of smf.tracks)
     for (const e of t.events) {
@@ -364,7 +515,7 @@ export function summarize(smf) {
     c.highest = Math.max(c.highest, n.pitch);
   }
   return {
-    durationSeconds: map.ticksToSeconds(lastTick),
+    durationSeconds,
     lastTick,
     tempoChanges: map.changes,
     notes,
@@ -446,7 +597,7 @@ export function writeSmf({ format = 1, division = 480, tracks }) {
 /** Re-serializes a parsed file, optionally transforming each event. Returns new bytes. */
 export function rewriteSmf(smf, transform = (e) => e) {
   return writeSmf({
-    format: smf.format <= 2 ? smf.format : 1,
+    format: writableFormat(smf),
     division: smf.division,
     tracks: smf.tracks.map((t) =>
       t.events

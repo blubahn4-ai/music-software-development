@@ -1,11 +1,15 @@
 // MIDI file analyzer: pure analysis helpers (importable in Node) plus the browser UI, which starts only
 // when the page contains #mfa. Files are read with FileReader APIs and parsed locally; nothing is uploaded.
 import {
-  GM_PROGRAMS, SmfError, channelBytes, metaBytes, noteName, parseSmf, summarize, tempoMap, tempoMeta,
+  GM_PROGRAMS, channelBytes, metaBytes, noteName, parseSmf, singlePattern, summarize, tempoMap, tempoMeta,
   textMeta, timeSignatureMeta, writeSmf,
 } from '../lib/smf.mjs';
+import { errorMessage, hex } from './midi-error.mjs';
 import { track } from '../usage.mjs';
-import { addPlayResultLink, takeFile, sendFile } from './handoff.mjs';
+import { addPlayResultLink, takeFile, toolLinks } from './handoff.mjs';
+import { allowSameFile, damageNotice, guardStrayDrops, reveal } from './file-tool.mjs';
+
+export { errorMessage, hex };
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const PAGE_SIZE = 500;
@@ -88,7 +92,6 @@ export function formatBytes(n) {
   return size + ' (' + n.toLocaleString('en-US') + ' bytes)';
 }
 
-export const hex = (n, width = 4) => '0x' + n.toString(16).toUpperCase().padStart(width, '0');
 const hexBytes = (bytes, max = 12) =>
   Array.from(bytes.slice(0, max), (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') + (bytes.length > max ? ' …' : '');
 
@@ -213,13 +216,13 @@ export function eventRows(smf, track = -1) {
   return rows.sort((a, b) => a.event.tick - b.event.tick); // stable: keeps track and file order on equal ticks
 }
 
-/** Table cells for one row, as strings. `seconds` converts ticks to seconds. */
+/** Table cells for one row, as strings. `seconds(tick, track)` converts ticks to seconds. */
 export function rowCells({ track, event }, seconds) {
   return {
     track: String(track + 1),
     tick: String(event.tick),
     delta: String(event.delta),
-    time: seconds(event.tick).toFixed(3),
+    time: seconds(event.tick, track).toFixed(3),
     offset: hex(event.offset, 6),
     type: eventTypeLabel(event),
     channel: event.kind === 'channel' ? channelLabel(event.channel) : '',
@@ -315,25 +318,32 @@ export function barStartTicks(signatures, ticksPerQuarter, lastTick, limit = 100
 /** Everything the analyzer shows, computed without the DOM. */
 export function analyze(smf) {
   const stats = summarize(smf);
-  const map = tempoMap(smf);
   const ppq = smf.division.type === 'ppq';
-  const signatures = timeSignatures(smf);
-  const position = ppq ? makeBarCounter(signatures, smf.division.ticksPerQuarter) : null;
-  const where = (tick) => (position ? formatPosition(position(tick)) + ` (tick ${tick})` : `tick ${tick}`);
+  // Tracks share one timeline, except in format 2, where every track is a pattern with its own tempo and bars.
+  const timelines = (smf.format === 2 ? smf.tracks.map((_, i) => singlePattern(smf, i)) : [smf]).map((s) => ({
+    map: tempoMap(s),
+    position: ppq ? makeBarCounter(timeSignatures(s), smf.division.ticksPerQuarter) : null,
+  }));
+  const timeline = (track) => timelines[smf.format === 2 ? track : 0];
+  const seconds = (tick, track = 0) => timeline(track).map.ticksToSeconds(tick);
+  const where = (tick, track) => {
+    const { position } = timeline(track);
+    return (position ? formatPosition(position(tick)) + ` (tick ${tick})` : `tick ${tick}`) + (smf.format === 2 ? ` of pattern ${track + 1}` : '');
+  };
   const metas = (type) =>
     smf.tracks.flatMap((t, track) => t.events.filter((e) => e.kind === 'meta' && e.metaType === type).map((event) => ({ track, event })));
 
   const tempos = metas(0x51)
     .filter(({ event }) => event.bpm)
     .sort((a, b) => a.event.tick - b.event.tick)
-    .map(({ track, event }) => ({ track, tick: event.tick, bpm: event.bpm, where: where(event.tick), seconds: map.ticksToSeconds(event.tick) }));
+    .map(({ track, event }) => ({ track, tick: event.tick, bpm: event.bpm, where: where(event.tick, track), seconds: seconds(event.tick, track) }));
   const timeSigs = metas(0x58)
     .filter(({ event }) => event.numerator !== undefined)
     .sort((a, b) => a.event.tick - b.event.tick)
-    .map(({ track, event }) => ({ track, tick: event.tick, text: `${event.numerator}/${event.denominator}`, where: where(event.tick) }));
+    .map(({ track, event }) => ({ track, tick: event.tick, text: `${event.numerator}/${event.denominator}`, where: where(event.tick, track) }));
   const keySigs = metas(0x59)
     .sort((a, b) => a.event.tick - b.event.tick)
-    .map(({ track, event }) => ({ track, tick: event.tick, text: describeEvent(event), where: where(event.tick) }));
+    .map(({ track, event }) => ({ track, tick: event.tick, text: describeEvent(event), where: where(event.tick, track) }));
 
   const notesPerTrack = new Array(smf.tracks.length).fill(0);
   for (const n of stats.notes) notesPerTrack[n.track] += 1;
@@ -362,7 +372,8 @@ export function analyze(smf) {
     };
   });
 
-  const warnings = [...smf.warnings];
+  const damage = smf.damage ?? [];
+  const warnings = [...new Set([...damage, ...smf.warnings])];
   smf.tracks.forEach((t, i) => t.warnings.forEach((w) => warnings.push(`Track ${i + 1}: ${w}`)));
   const unterminated = stats.notes.filter((n) => n.unterminated).length;
   if (unterminated) warnings.push(`${unterminated} note(s) have no Note Off and were ended at the end of their track.`);
@@ -385,7 +396,9 @@ export function analyze(smf) {
     unknownChunks: smf.unknownChunks,
     tracks,
     channels: stats.channels,
-    seconds: map.ticksToSeconds,
+    damage,
+    patterns: smf.format === 2 ? smf.tracks.map((t, i) => ({ index: i, notes: notesPerTrack[i], seconds: seconds(t.events.at(-1)?.tick ?? 0, i) })) : [],
+    seconds,
   };
 }
 
@@ -495,18 +508,10 @@ export async function readMidiFile(file) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-/** A user-facing message for a parse or read error, including the byte offset in decimal and hex when known. */
-export function errorMessage(error) {
-  if (error instanceof SmfError) {
-    const base = error.message.replace(/ \(byte \d+\)$/, '');
-    return 'This is not a readable MIDI file: ' + base + (error.offset !== undefined ? ` (at byte ${error.offset}, ${hex(error.offset)}).` : '.');
-  }
-  return error?.message ? String(error.message) : 'The file could not be read.';
-}
-
 /** Wires a file input and a drop zone to `onFile(file)`. Dropping a file elsewhere on the page does nothing. */
 export function bindFilePicker({ input, zone, onFile }) {
   const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  allowSameFile(input);
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     if (file) onFile(file);
@@ -530,15 +535,7 @@ export function bindFilePicker({ input, zone, onFile }) {
   const handed = typeof sessionStorage === 'undefined' ? null : takeFile();
   if (handed) setTimeout(() => onFile(new File([handed.bytes], handed.name), { source: 'handoff' }), 0);
   // Keep the browser from navigating away to a file dropped next to the zone.
-  window.addEventListener('dragover', (e) => {
-    if (hasFiles(e) && !zone.contains(e.target)) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'none';
-    }
-  });
-  window.addEventListener('drop', (e) => {
-    if (hasFiles(e) && !zone.contains(e.target)) e.preventDefault();
-  });
+  guardStrayDrops();
 }
 
 /** Lets the status message paint before a long synchronous parse. */
@@ -569,6 +566,7 @@ function initAnalyzer(root) {
   const status = $('mfa-status');
   const alert = $('mfa-error');
   const results = $('mfa-results');
+  const notice = $('mfa-notice');
   const trackSelect = $('mfa-track');
   const typeSelect = $('mfa-type');
   const channelSelect = $('mfa-channel');
@@ -582,6 +580,8 @@ function initAnalyzer(root) {
     bytes: current.bytes,
     name: current.fileName,
   });
+
+  $('mfa-hub').append(toolLinks('/tools/midi-file-analyzer/', () => current && { bytes: current.bytes, name: current.fileName }));
 
   function renderSummary(fileName, size, a) {
     const dl = $('mfa-summary');
@@ -605,7 +605,8 @@ function initAnalyzer(root) {
         : `${a.foundTracks} found; the header declares ${a.declaredTracks}`,
     );
     item('Time division', a.divisionText);
-    item('Duration', `${formatTime(a.durationSeconds)} (m:ss.mmm), last event at tick ${a.lastTick}`);
+    if (a.patterns.length > 1) item('Patterns', a.patterns.map((p) => `Pattern ${p.index + 1}: ${p.notes.toLocaleString('en-US')} notes, ${formatTime(p.seconds)}`));
+    item(a.patterns.length > 1 ? 'Longest pattern' : 'Duration', `${formatTime(a.durationSeconds)} (m:ss.mmm), last event at tick ${a.lastTick}`);
     item('Notes', `${a.noteCount.toLocaleString('en-US')} notes in ${a.eventCount.toLocaleString('en-US')} events`);
     const tempoNote = a.ppq ? '' : ' (ignored for timing: this file uses SMPTE time)';
     item(
@@ -720,10 +721,11 @@ function initAnalyzer(root) {
     status.textContent = `Reading ${fileName}…`;
     await nextFrame();
     try {
-      const smf = parseSmf(bytes);
+      const smf = parseSmf(bytes, { recover: true });
       const analysis = analyze(smf);
       current = { smf, analysis, fileName, bytes };
       playFile.textContent = 'Play this file in the MIDI player';
+      damageNotice(notice, analysis.damage, () => current && { bytes: current.bytes, name: current.fileName });
       renderSummary(fileName, bytes.length, analysis);
       renderChunks(bytes, smf);
       renderStuck(smf, bytes, fileName);
@@ -733,11 +735,14 @@ function initAnalyzer(root) {
       track('midi-file-analyzer', 'run', from);
       current.source = from;
       status.textContent = `Analyzed ${fileName}: ${analysis.foundTracks} track(s), ${analysis.noteCount} notes, ${formatTime(analysis.durationSeconds)}.`;
+      if (from === 'file' || from === 'sample') reveal(status);
     } catch (error) {
       current = null;
       results.hidden = true;
       status.textContent = '';
+      notice.hidden = true;
       alert.append(el('p', errorMessage(error)));
+      if (from === 'file') reveal(alert);
       track('midi-file-analyzer', 'error', from);
     }
   }

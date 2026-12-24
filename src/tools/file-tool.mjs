@@ -1,9 +1,71 @@
 // Shared browser helpers for the file converters: choosing or dropping a file, loading samples, downloading results.
-import { takeFile } from './handoff.mjs';
+import { sendFile, takeFile } from './handoff.mjs';
+
+const MAX_BYTES = 32 * 1024 * 1024;
+const REPAIR_TOOL = '/tools/midi-stuck-note-fixer/';
+
+/** Scrolls to a result the visitor asked for when it is off screen: on a phone it opens below the file box. */
+export function reveal(element) {
+  const box = element.getBoundingClientRect();
+  if (box.top < 0 || box.top > window.innerHeight * 0.6) element.scrollIntoView({ block: 'start' });
+}
+
+/** Lets the same file be chosen again after it was changed on disk (browsers otherwise send no change event). */
+export const allowSameFile = (input) => input.addEventListener('click', () => { input.value = ''; });
+
+/** Keeps the browser from leaving the page when a file is dropped beside the drop zone(s). */
+export function guardStrayDrops() {
+  for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => {
+    if (e.defaultPrevented || ![...(e.dataTransfer?.types ?? [])].includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  });
+}
+
+/**
+ * Fills `box` with what parseSmf's recover mode had to work around, and hides it for an intact file.
+ * getFile() returns { bytes, name } for the link to the repair tool; leave it out on the repair tool itself.
+ */
+export function damageNotice(box, damage, getFile) {
+  box.hidden = damage.length === 0;
+  if (!damage.length) { box.replaceChildren(); return; }
+  const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const list = document.createElement('ul');
+  list.append(...damage.slice(0, 8).map((d) => node('li', d)));
+  if (damage.length > 8) list.append(node('li', `…and ${damage.length - 8} more.`));
+  const out = [node('p', 'This file is damaged. What could be read is shown below; something may be missing.'), list];
+  if (getFile) {
+    const link = Object.assign(node('a', 'Repair a copy in the MIDI stuck note fixer'), { href: REPAIR_TOOL });
+    link.addEventListener('click', () => { const f = getFile(); if (f) sendFile(f.bytes, f.name, REPAIR_TOOL); });
+    const p = document.createElement('p');
+    p.append(link);
+    out.push(p);
+  }
+  box.replaceChildren(...out);
+}
 
 /** Wires a file input and a drop zone. onFile receives { name, bytes }. */
 export function fileSource({ input, drop, onFile }) {
-  const read = async (file) => onFile({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), source: 'file' });
+  const section = input.closest('section');
+  const read = async (file) => {
+    const size = file.size;
+    const problem = size === 0 ? 'is empty (0 bytes), so there is nothing to read' : size > MAX_BYTES ? 'is over 32 MB, far larger than a normal MIDI or MusicXML file, so it was not opened' : '';
+    let bytes;
+    try {
+      if (problem) throw new Error(problem);
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch (e) {
+      const alert = section?.querySelector('[role="alert"]');
+      if (alert) alert.textContent = `${file.name} ${problem || `could not be read from your device (${e.message})`}.`;
+      return;
+    }
+    await onFile({ name: file.name, bytes, source: 'file' });
+    const status = section?.querySelector('[role="status"]');
+    // Pages that need two files keep their place, so the second one can be chosen.
+    if (status && section.querySelectorAll('input[type="file"]').length === 1) reveal(status);
+  };
+  allowSameFile(input);
+  guardStrayDrops();
   input.addEventListener('change', () => { if (input.files[0]) read(input.files[0]); });
   for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('cv-over'); });
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('cv-over'));

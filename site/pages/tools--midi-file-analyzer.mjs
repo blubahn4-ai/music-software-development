@@ -9,7 +9,8 @@ const tinyJson = toJson(parseSmf(tiny), { fileName: 'middle-c-one-beat.mid' }).r
 const USAGE = `import { parseSmf, tempoMap, extractNotes } from './smf.mjs';
 
 const bytes = new Uint8Array(await (await fetch('song.mid')).arrayBuffer());
-const smf = parseSmf(bytes);            // throws SmfError with a byte offset if the file is broken
+const smf = parseSmf(bytes);            // throws SmfError with a byte offset if the file is broken;
+                                        // parseSmf(bytes, { recover: true }) keeps the readable part and lists smf.damage
 console.log(smf.format, smf.division);  // 1 { type: 'ppq', ticksPerQuarter: 480 }
 for (const n of extractNotes(smf, tempoMap(smf))) {
   console.log(n.channel + 1, n.pitch, n.start.toFixed(3), n.end.toFixed(3)); // seconds, tempo map applied
@@ -22,7 +23,7 @@ export default {
   title: 'MIDI File Analyzer Online | Tracks, Notes & Events',
   description:
     'Analyze a MIDI file online: inspect tracks, notes, channels, tempo changes and raw events; export JSON or CSV. Free, private, and no upload.',
-  updated: '2026-12-14',
+  updated: '2026-12-24',
   card: {
     rank: 2,
     name: 'MIDI file analyzer',
@@ -33,10 +34,9 @@ export default {
   styles: ['/assets/tools/midi-file-analyzer.css'],
   content: `<h1>Online MIDI file analyzer</h1>
 <p>Open a .mid or .midi file to inspect its format, tracks, channels, notes, tempo map and searchable event list with byte offsets. Export the full parse as JSON or events as CSV. This free MIDI parser runs on your device; it never uploads your file.</p>
-<p>Need to listen to a part after inspecting it? Open the file in the <a href="/tools/midi-player/">online MIDI player</a>. If the analyzer finds notes that never stop, use the <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> to review and repair the listed events.</p>
 <section class="tool mfa" id="mfa" aria-label="MIDI file analyzer">
 <div class="dropzone" id="mfa-drop">
-<label for="mfa-file">Choose a MIDI file (.mid, .midi or .rmi)</label>
+<label for="mfa-file">Choose a MIDI file (.mid, .midi, .kar or .rmi)</label>
 <input id="mfa-file" type="file" accept=".mid,.midi,.rmi,.kar,audio/midi,audio/x-midi">
 <p>You can also drag a file onto this box.</p>
 <button type="button" id="mfa-sample">Load a sample file</button>
@@ -50,6 +50,7 @@ export default {
 <p id="mfa-status" class="mfa-status" role="status" aria-live="polite"></p>
 <div id="mfa-error" class="mfa-error" role="alert"></div>
 <noscript><p>This analyzer needs JavaScript, which runs only in your browser.</p></noscript>
+<div id="mfa-notice" class="file-notice" role="status" hidden></div>
 <div id="mfa-results" hidden>
 <h2 id="mfa-summary-heading">Summary</h2>
 <dl id="mfa-summary" class="mfa-summary"></dl>
@@ -99,8 +100,12 @@ export default {
 <table id="mfa-events"><thead><tr><th scope="col" id="mfa-track-col" hidden>Track</th><th scope="col">Tick</th><th scope="col">Delta</th><th scope="col">Time (s)</th><th scope="col">Byte offset</th><th scope="col">Type</th><th scope="col">Channel</th><th scope="col">Details</th></tr></thead><tbody></tbody></table>
 </div>
 <button type="button" id="mfa-more" hidden>Show more</button>
+<h2>Do more with this file</h2>
+<p>Opens the same file in another tool, inside this browser tab. Nothing is uploaded.</p>
+<div id="mfa-hub"></div>
 </div>
 </section>
+<p>Need to listen to a part after inspecting it? Open the file in the <a href="/tools/midi-player/">online MIDI player</a>. If the analyzer finds notes that never stop, use the <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> to review and repair the listed events.</p>
 <p>No MIDI file at hand? Try the downloads on the <a href="/midi-test-files/">MIDI test files</a> page, or listen to a file in the <a href="/tools/midi-player/">MIDI player with piano roll</a>.</p>
 
 <h2 id="inspect-midi">How to inspect a MIDI file online</h2>
@@ -133,7 +138,9 @@ export default {
 <li>a <strong>status byte</strong>, or a data byte that reuses the previous status (<em>running status</em>);</li>
 <li>the event body: two or one data bytes for channel messages, a type and length for meta events (<code>FF</code>), or a length and data for System Exclusive (<code>F0</code>, <code>F7</code>).</li>
 </ol>
-<p>It is strict where the format is strict and tolerant where real files are messy. A header whose track count disagrees with the chunks found, a track that ends without an End of Track event, bytes after End of Track and unknown chunk types produce warnings and the file still opens. A data byte above 127, an event cut off by the end of its track or a status byte that cannot start a message stop the parse with the exact byte offset, shown in decimal and hex. RIFF-wrapped <code>.rmi</code> files are unwrapped first.</p>
+<p>It is strict where the format is strict and tolerant where real files are messy. A header whose track count disagrees with the chunks found, a track that ends without an End of Track event, bytes after End of Track and unknown chunk types produce warnings and the file still opens. RIFF-wrapped <code>.rmi</code> files are unwrapped first.</p>
+<p>A <strong>damaged file</strong> opens as far as it can be read, under a notice that lists each fault. If an event cannot be read (a data byte above 127, or data cut off by the end of the track), that track keeps everything before it and the notice gives the byte offset. If a track’s stored length is wrong, the analyzer looks for the next <code>MTrk</code> and reads up to it, so one bad number does not hide the tracks after it. To save a corrected file, use the <a href="/tools/midi-stuck-note-fixer/#damaged">stuck note fixer</a>.</p>
+<p>In a <strong>format 2</strong> file every track is a pattern with its own tempo, so times, bars and lengths are worked out pattern by pattern.</p>
 <h2 id="paste">Parse MIDI bytes from text</h2>
 <p>If your MIDI data is in a log, a test, a database or a <code>data:</code> URL rather than a file, open <strong>Or paste the bytes</strong> above and paste it as hex (spaces, commas and <code>0x</code> prefixes are fine) or as Base64. The bytes are decoded in your browser and parsed exactly like a file. For example, this is the complete 42-byte <a href="/midi-test-files/#middle-c-one-beat">one-note test file</a>:</p>
 <pre><code>${tinyHex}</code></pre>

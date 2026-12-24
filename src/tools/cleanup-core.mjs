@@ -1,7 +1,7 @@
 // MIDI cleanup: remove drums or other channels, adjust velocities and quantize timing. No DOM: runs in browsers
 // and in Node tests. Every other event (tempo, controllers, program changes, lyrics, SysEx) is kept, and notes keep
 // their pairing: when a note's start moves, its Note Off moves with it, so no note is left hanging.
-import { parseSmf, eventBytes, writeSmf } from '../lib/smf.mjs';
+import { parseSmf, eventBytes, writeSmf, writableFormat } from '../lib/smf.mjs';
 
 export const GRIDS = { '1/4': 1, '1/8': 0.5, '1/8T': 1 / 3, '1/16': 0.25, '1/16T': 1 / 6, '1/32': 0.125 };
 
@@ -97,7 +97,7 @@ export function cleanMidi(input, { remove = [], velocity = { mode: 'keep' }, qua
       .sort((a, b) => a.tick - b.tick || (isRelease(b.e) - isRelease(a.e)) || a.i - b.i)
       .map((x) => ({ tick: x.tick, bytes: x.bytes ?? eventBytes(x.e) }));
   });
-  return { bytes: writeSmf({ format: smf.format, division: smf.division, tracks }), report };
+  return { bytes: writeSmf({ format: writableFormat(smf), division: smf.division, tracks }), report };
 }
 
 /** Channels present in a file, with note counts, for the options form. */

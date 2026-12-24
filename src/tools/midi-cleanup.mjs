@@ -1,6 +1,6 @@
 import { cleanMidi, channelSummary } from './cleanup-core.mjs';
 import { compareMidi } from './compare-core.mjs';
-import { errorMessage } from './midi-file-analyzer.mjs';
+import { errorMessage } from './midi-error.mjs';
 import { GM_PROGRAMS } from '../lib/smf.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';

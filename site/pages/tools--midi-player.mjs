@@ -30,7 +30,7 @@ export default {
   title: 'MIDI player online – free piano roll MIDI viewer',
   description:
     'Play MIDI files online for free, with no account. Watch a piano roll or falling notes, slow down, loop, mute or solo tracks and export WAV. Files stay on your device.',
-  updated: '2026-12-07',
+  updated: '2026-12-24',
   card: {
     rank: 1,
     name: 'MIDI player and viewer',
@@ -52,7 +52,7 @@ export default {
   scripts: ['/assets/tools/midi-player.mjs'],
   styles: ['/assets/tools/midi-player.css'],
   content: `<h1>MIDI player online</h1>
-<p>Play a MIDI file online for free, with no account or upload. Choose a .mid or .midi file, select <strong>Load the sample song</strong> or pick a demo song, then press <strong>Play</strong>. This online MIDI viewer shows each note on a scrolling piano roll, or as falling notes onto a piano keyboard, as the built-in synth plays it on your device.</p>
+<p>Play a MIDI file online for free, with no account or upload. Choose a .mid or .midi file, select <strong>Load the sample song</strong> or pick a demo song, then press <strong>Play</strong>. Notes scroll on a piano roll or fall onto a keyboard as they sound.</p>
 <section class="tool mp" id="mp" aria-label="MIDI player">
 <div class="mp-drop" id="mp-drop">
 <label for="mp-file">Open a MIDI file (.mid, .midi, .kar or .rmi)</label>
@@ -67,6 +67,8 @@ export default {
 <noscript><p>This player needs JavaScript, which runs only in your browser.</p></noscript>
 <div id="mp-ui" hidden>
 <p id="mp-info" class="mp-info"></p>
+<div id="mp-notice" class="file-notice" role="status" hidden></div>
+<div id="mp-patterns" hidden><label for="mp-pattern">This format 2 file holds separate patterns, played one at a time</label><select id="mp-pattern"></select></div>
 <div class="mp-stage" id="mp-stage">
 <div class="mp-transport">
 <button type="button" id="mp-play" aria-pressed="false">Play</button>
@@ -180,6 +182,14 @@ ${demos.map((d) => `<li><strong>${escapeHtml(d.title)}</strong>: ${escapeHtml(d.
 <li>Need one instrument on its own? Save each track or channel as a separate file with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</li>
 <li>Have sheet music instead? Convert MusicXML first with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</li>
 <li>Notes that never stop? The <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> tells a missing Note Off apart from a sustain pedal left down, and repairs it.</li>
+</ul>
+
+<h2 id="wont-play">If a file will not open or sounds incomplete</h2>
+<ul>
+<li><strong>“This file is damaged”</strong> means the player worked around a fault, such as a download that stopped early or a wrong track length, and plays what is left. The message says which track or byte. The <a href="/tools/midi-stuck-note-fixer/#damaged">stuck note fixer</a> can save a clean copy of the readable part.</li>
+<li><strong>“This is not a readable MIDI file”</strong> usually means the file is something else with a .mid name: an MP3, a ZIP or a saved web page. The message names the type when it can be recognized.</li>
+<li><strong>Several patterns:</strong> a format 2 file holds independent patterns with their own tempos. Choose one from the pattern list above the piano roll.</li>
+<li><strong>No sound:</strong> press Play once, then check the page volume, the Mute and Solo buttons and, on an iPhone, the ring/silent switch. More checks are in the <a href="/midi-troubleshooting/#no-sound">MIDI troubleshooting guide</a>.</li>
 </ul>
 
 <h2>How the player turns ticks into seconds</h2>
