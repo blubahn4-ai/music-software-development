@@ -1,6 +1,6 @@
-import { prepareSong, channelName } from './midi-player.mjs';
+import { prepareSong, channelName } from './song-core.mjs';
 import { renderSong } from './wav-core.mjs';
-import { formatTime, errorMessage } from './midi-file-analyzer.mjs';
+import { formatTime, errorMessage } from './midi-file-common.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 

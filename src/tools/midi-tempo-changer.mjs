@@ -1,6 +1,6 @@
 import { changeTempo } from './tempo-change-core.mjs';
 import { parseSmf, summarize } from '../lib/smf.mjs';
-import { formatTime, errorMessage } from './midi-file-analyzer.mjs';
+import { formatTime, errorMessage } from './midi-file-common.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 import { addPlayResultLink } from './handoff.mjs';

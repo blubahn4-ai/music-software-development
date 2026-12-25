@@ -1,18 +1,20 @@
 // MIDI player with a piano roll and a falling-notes view. Pure layout and song-preparation helpers are exported for
 // Node tests; the browser UI starts only when the page contains #mp. Files are read and played on the device only.
-import { GM_PROGRAMS, extractNotes, noteName, parseSmf, singlePattern, tempoMap } from '../lib/smf.mjs';
+import { noteName } from '../lib/smf.mjs';
 import {
-  barStartTicks, bindFilePicker, errorMessage, exampleName, formatTime, makeSampleMidi, nextFrame, readMidiFile, timeSignatures,
-} from './midi-file-analyzer.mjs';
-import { renderSong } from './wav-core.mjs';
+  bindFilePicker, errorMessage, exampleName, formatTime, makeSampleMidi, nextFrame, readMidiFile,
+} from './midi-file-common.mjs';
+import { prepareSong } from './song-core.mjs';
 import { damageNotice, download, reveal } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 import { toolLinks, sendFile } from './handoff.mjs';
 import { HIDDEN_LOOKAHEAD_SECONDS, LOOKAHEAD_SECONDS, PreviewSynth, TIMER_MS, lowerBoundByStart, notesInWindow } from './synth.mjs';
 import {
-  DRUM_CHANNEL, activeNotes, applyPlayback, buildCoverIndex, buildParts, firstSoundingIndex, keyboardLayout, pinchZoom, shortcutFor,
+  DRUM_CHANNEL, activeNotes, firstSoundingIndex, keyboardLayout, pinchZoom, shortcutFor,
   stepSpeed,
 } from './player-core.mjs';
+
+export { channelName, pitchRange, prepareSong } from './song-core.mjs';
 
 // ---------------------------------------------------------------- pure helpers
 
@@ -25,24 +27,6 @@ export const partColor = (index) => CHANNEL_COLORS[index % CHANNEL_COLORS.length
 
 export const KEY_WIDTH = 46;
 const isBlack = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
-
-/** The pitch range to draw: the used range plus `margin` semitones each side, at least `minRows` rows, within 0–127. */
-export function pitchRange(notes, margin = 2, minRows = 24) {
-  if (!notes.length) return { low: 48, high: 71 };
-  let low = 127;
-  let high = 0;
-  for (const n of notes) {
-    if (n.pitch < low) low = n.pitch;
-    if (n.pitch > high) high = n.pitch;
-  }
-  low = Math.max(0, low - margin);
-  high = Math.min(127, high + margin);
-  while (high - low + 1 < minRows && (low > 0 || high < 127)) {
-    if (low > 0) low--;
-    if (high - low + 1 < minRows && high < 127) high++;
-  }
-  return { low, high };
-}
 
 /**
  * The view: width/height in CSS pixels, the pitch range, pixels per second and the time at the left edge.
@@ -82,66 +66,6 @@ export function fallingGeometry(height) {
 }
 /** y of time `time` in the falling view when the playhead is at `now` (later notes are higher up). */
 export const fallY = (geometry, now, time, pxPerSecond) => geometry.hitY - (time - now) * pxPerSecond;
-
-/**
- * Parses bytes and prepares everything the player needs. Damaged files are read as far as possible (`damage` says
- * what was wrong); SmfError is thrown only when nothing is readable. The tracks of a format 2 file are independent
- * patterns that must not sound together, so one is prepared at a time: `pattern` (0-based) of `patternCount`.
- */
-export function prepareSong(bytes, { pattern = 0 } = {}) {
-  const file = parseSmf(bytes, { recover: true });
-  const patternCount = file.format === 2 ? file.tracks.length : 1;
-  const smf = patternCount > 1 ? singlePattern(file, Math.min(pattern, patternCount - 1)) : file;
-  const map = tempoMap(smf);
-  const notes = extractNotes(smf, map);
-  const { pedalled } = applyPlayback(smf, notes, map);
-  const parts = buildParts(smf, notes);
-  const indexOf = new Map(parts.map((p) => [p.key, p.index]));
-  let lastTick = 0;
-  for (const t of smf.tracks) if (t.events.length && t.events[t.events.length - 1].tick > lastTick) lastTick = t.events[t.events.length - 1].tick;
-  let maxNoteDuration = 0;
-  let lastEnd = 0;
-  let lastSound = 0;
-  let lowestNote = 127;
-  let highestNote = 0;
-  const channels = new Map();
-  for (const n of notes) {
-    n.partIndex = indexOf.get(n.part);
-    if (n.end - n.start > maxNoteDuration) maxNoteDuration = n.end - n.start;
-    if (n.end > lastEnd) lastEnd = n.end;
-    if (n.soundEnd > lastSound) lastSound = n.soundEnd;
-    if (n.pitch < lowestNote) lowestNote = n.pitch;
-    if (n.pitch > highestNote) highestNote = n.pitch;
-    const c = channels.get(n.channel) ?? { channel: n.channel, notes: 0, programs: new Set() };
-    c.notes += 1;
-    c.programs.add(n.program);
-    channels.set(n.channel, c);
-  }
-  const duration = Math.max(map.ticksToSeconds(lastTick), lastEnd);
-  const bars =
-    smf.division.type === 'ppq'
-      ? barStartTicks(timeSignatures(smf), smf.division.ticksPerQuarter, lastTick).map((b) => ({ bar: b.bar, time: map.ticksToSeconds(b.tick) }))
-      : [];
-  return {
-    smf,
-    damage: file.damage,
-    patternCount,
-    notes,
-    duration,
-    soundDuration: Math.max(duration, lastSound),
-    maxNoteDuration,
-    pedalled,
-    bars,
-    parts,
-    cover: buildCoverIndex(notes, (n) => n.end),
-    soundCover: buildCoverIndex(notes, (n) => n.soundEnd),
-    tempos: map.changes,
-    channels: [...channels.values()].sort((a, b) => a.channel - b.channel).map((c) => ({ ...c, programs: [...c.programs] })),
-    lowestNote,
-    highestNote,
-    ...pitchRange(notes),
-  };
-}
 
 // ---------------------------------------------------------------- practice helpers
 
@@ -196,12 +120,6 @@ export function barAt(bars, t) {
   let bar = bars[0]?.bar ?? 1;
   for (const b of bars) if (b.time <= t + 1e-6) bar = b.bar; else break;
   return bar;
-}
-
-export function channelName(c) {
-  if (c.channel === DRUM_CHANNEL) return 'Channel 10 · percussion';
-  const names = c.programs.map((p) => GM_PROGRAMS[p]);
-  return `Channel ${c.channel + 1} · ${names[0]}${names.length > 1 ? ` + ${names.length - 1} more` : ''}`;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -949,6 +867,7 @@ function initPlayer(root) {
     const parts = song.parts.filter((p) => partAudible(p.key)).length;
     wavStatus.textContent = `Rendering ${parts} of ${song.parts.length} part(s) to WAV on your device…`;
     try {
+      const { renderSong } = await import('./wav-core.mjs'); // only fetched when someone exports
       const result = await renderSong(song, { include: (channel, n) => audible(n), pedal: pedalOn(), volumes: partVolumes });
       const name = fileName.replace(/\.(mid|midi|rmi|kar)$/i, '') + '.wav';
       download(result.wav, name, 'audio/wav');

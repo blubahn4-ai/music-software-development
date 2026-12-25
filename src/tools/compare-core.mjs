@@ -5,7 +5,7 @@
 // both files count ticks per quarter note (so a different PPQ or tempo does not make every note "different"),
 // otherwise in seconds. Tempo, time and key signatures, programs, controllers and the header are compared as well.
 import { parseSmf, tempoMap, extractNotes, noteName, GM_PROGRAMS } from '../lib/smf.mjs';
-import { timeSignatures, makeBarCounter, formatPosition } from './midi-file-analyzer.mjs';
+import { timeSignatures, makeBarCounter, formatPosition } from './midi-file-common.mjs';
 
 export const DEFAULTS = { beats: { tolerance: 1 / 32, window: 1 }, seconds: { tolerance: 0.015, window: 0.5 } };
 const EPS = 1e-9;
