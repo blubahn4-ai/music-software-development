@@ -12,10 +12,12 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/musicxml-measure-checker/` | Read-only MusicXML check: measures too long or short for their time signature, by part, measure and voice |
 | `/tools/musicxml-validator/` | Validates .musicxml, .xml and .mxl files against the official MusicXML 4.0 schema in the browser: errors by line and column with fixes, .mxl container checks, score summary |
 | `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
-| `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal and CC7/CC11, speed 25–200%, A–B loop, transpose, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
+| `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal and CC7/CC11, speed 25–200%, A–B loop, transpose, karaoke lyrics, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
 | `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
 | `/tools/midi-stuck-note-fixer/` | Repairs missing Note Offs, repeated Note Ons, held sustain and zero-length notes, and rebuilds damaged or cut-off files from the events that can be read |
+| `/tools/midi-lyrics/` | Lyrics of a .mid or .kar file as LRC (lines or syllables), SRT or plain text, with a choice of text encoding and, for a format 2 file, of the pattern |
+| `/tools/printable-piano-roll/` | Lays a MIDI file out as piano-roll pages (bars per row, rows per page, note names, drums) to print or save as PDF, PNG, SVG or a ZIP of pages; a bar range; exports over the limits (100 printed pages, 500 in a ZIP) are refused with advice, never cut short |
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
 | `/tools/midi-tempo-changer/` | Scales tempo by percent, sets one BPM, or flattens tempo changes while keeping every note's time |
 | `/tools/midi-track-splitter/` | One .mid per track or channel, each keeping the tempo map, or one per pattern of a format 2 file; individual downloads or a ZIP |
@@ -45,8 +47,11 @@ Code shown in the guides comes from `src/examples/` (copied in at build time fro
 - `site/pages/`: one module per page (`path`, `kind`, `title`, `description`, `card`, `related`, `scripts`, `styles`, `content`).
 - `site/downloads.mjs`: generated MIDI test files, built from code so their bytes can be reviewed and tested.
 - `src/lib/smf.mjs`: the shared Standard MIDI File reader and writer. `parseSmf(bytes)` is strict; `parseSmf(bytes, { recover: true })` keeps the readable part of a damaged file and lists `damage`. The player, analyzer, format converter and stuck note fixer use recover mode; the other editing tools stay strict and warn (`warnIfDamaged` in `file-tool.mjs`).
-- `src/tools/midi-file-analyzer.mjs` holds analysis helpers that several tools import; the analyzer page's own interface is `midi-file-analyzer-ui.mjs`.
+- `src/tools/midi-file-common.mjs` (opening files, sample song, times, bars), `song-core.mjs` (a file turned into notes, parts and bars) and `stuck-report.mjs` hold what several tools share. `midi-file-analyzer.mjs` re-exports the first and last and adds the analyzer's own helpers; import the small modules from other tools, so that they do not download the analyzer.
+- The build removes whole-line comments from browser modules and CSS (`stripModuleComments`, `stripCss` in `build.mjs`). Modules that a page links to for reading, such as `lib/smf.mjs` and `examples/`, are published unchanged.
 - `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import (the player's is `player-core.mjs`).
+- `site/lyrics-samples.mjs`: two technical fixtures for the lyrics features (one repeated note and self-describing text).
+- `scripts/fixtures.mjs`: original technical files (karaoke, format 2 lyrics, very long, very dense) for the tests and `scripts/browser-check.mjs`; not published.
 - `site/demo-songs.mjs`: the player's demo songs, public-domain pieces arranged note by note in code.
 - Page scripts get `<link rel="modulepreload">` for every module they import, computed at build time (`moduleDependencies` in `build.mjs`).
 

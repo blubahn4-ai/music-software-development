@@ -1,18 +1,20 @@
 // MIDI player with a piano roll and a falling-notes view. Pure layout and song-preparation helpers are exported for
 // Node tests; the browser UI starts only when the page contains #mp. Files are read and played on the device only.
-import { GM_PROGRAMS, extractNotes, noteName, parseSmf, singlePattern, tempoMap } from '../lib/smf.mjs';
+import { noteName } from '../lib/smf.mjs';
 import {
-  barStartTicks, bindFilePicker, errorMessage, exampleName, formatTime, makeSampleMidi, nextFrame, readMidiFile, timeSignatures,
-} from './midi-file-analyzer.mjs';
-import { renderSong } from './wav-core.mjs';
+  bindFilePicker, errorMessage, exampleName, formatTime, makeSampleMidi, nextFrame, readMidiFile,
+} from './midi-file-common.mjs';
+import { prepareSong } from './song-core.mjs';
 import { damageNotice, download, reveal } from './file-tool.mjs';
 import { track } from '../usage.mjs';
 import { toolLinks, sendFile } from './handoff.mjs';
 import { HIDDEN_LOOKAHEAD_SECONDS, LOOKAHEAD_SECONDS, PreviewSynth, TIMER_MS, lowerBoundByStart, notesInWindow } from './synth.mjs';
 import {
-  DRUM_CHANNEL, activeNotes, applyPlayback, buildCoverIndex, buildParts, firstSoundingIndex, keyboardLayout, pinchZoom, shortcutFor,
+  DRUM_CHANNEL, activeNotes, firstSoundingIndex, keyboardLayout, pinchZoom, shortcutFor,
   stepSpeed,
 } from './player-core.mjs';
+
+export { channelName, pitchRange, prepareSong } from './song-core.mjs';
 
 // ---------------------------------------------------------------- pure helpers
 
@@ -25,24 +27,6 @@ export const partColor = (index) => CHANNEL_COLORS[index % CHANNEL_COLORS.length
 
 export const KEY_WIDTH = 46;
 const isBlack = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
-
-/** The pitch range to draw: the used range plus `margin` semitones each side, at least `minRows` rows, within 0–127. */
-export function pitchRange(notes, margin = 2, minRows = 24) {
-  if (!notes.length) return { low: 48, high: 71 };
-  let low = 127;
-  let high = 0;
-  for (const n of notes) {
-    if (n.pitch < low) low = n.pitch;
-    if (n.pitch > high) high = n.pitch;
-  }
-  low = Math.max(0, low - margin);
-  high = Math.min(127, high + margin);
-  while (high - low + 1 < minRows && (low > 0 || high < 127)) {
-    if (low > 0) low--;
-    if (high - low + 1 < minRows && high < 127) high++;
-  }
-  return { low, high };
-}
 
 /**
  * The view: width/height in CSS pixels, the pitch range, pixels per second and the time at the left edge.
@@ -82,66 +66,6 @@ export function fallingGeometry(height) {
 }
 /** y of time `time` in the falling view when the playhead is at `now` (later notes are higher up). */
 export const fallY = (geometry, now, time, pxPerSecond) => geometry.hitY - (time - now) * pxPerSecond;
-
-/**
- * Parses bytes and prepares everything the player needs. Damaged files are read as far as possible (`damage` says
- * what was wrong); SmfError is thrown only when nothing is readable. The tracks of a format 2 file are independent
- * patterns that must not sound together, so one is prepared at a time: `pattern` (0-based) of `patternCount`.
- */
-export function prepareSong(bytes, { pattern = 0 } = {}) {
-  const file = parseSmf(bytes, { recover: true });
-  const patternCount = file.format === 2 ? file.tracks.length : 1;
-  const smf = patternCount > 1 ? singlePattern(file, Math.min(pattern, patternCount - 1)) : file;
-  const map = tempoMap(smf);
-  const notes = extractNotes(smf, map);
-  const { pedalled } = applyPlayback(smf, notes, map);
-  const parts = buildParts(smf, notes);
-  const indexOf = new Map(parts.map((p) => [p.key, p.index]));
-  let lastTick = 0;
-  for (const t of smf.tracks) if (t.events.length && t.events[t.events.length - 1].tick > lastTick) lastTick = t.events[t.events.length - 1].tick;
-  let maxNoteDuration = 0;
-  let lastEnd = 0;
-  let lastSound = 0;
-  let lowestNote = 127;
-  let highestNote = 0;
-  const channels = new Map();
-  for (const n of notes) {
-    n.partIndex = indexOf.get(n.part);
-    if (n.end - n.start > maxNoteDuration) maxNoteDuration = n.end - n.start;
-    if (n.end > lastEnd) lastEnd = n.end;
-    if (n.soundEnd > lastSound) lastSound = n.soundEnd;
-    if (n.pitch < lowestNote) lowestNote = n.pitch;
-    if (n.pitch > highestNote) highestNote = n.pitch;
-    const c = channels.get(n.channel) ?? { channel: n.channel, notes: 0, programs: new Set() };
-    c.notes += 1;
-    c.programs.add(n.program);
-    channels.set(n.channel, c);
-  }
-  const duration = Math.max(map.ticksToSeconds(lastTick), lastEnd);
-  const bars =
-    smf.division.type === 'ppq'
-      ? barStartTicks(timeSignatures(smf), smf.division.ticksPerQuarter, lastTick).map((b) => ({ bar: b.bar, time: map.ticksToSeconds(b.tick) }))
-      : [];
-  return {
-    smf,
-    damage: file.damage,
-    patternCount,
-    notes,
-    duration,
-    soundDuration: Math.max(duration, lastSound),
-    maxNoteDuration,
-    pedalled,
-    bars,
-    parts,
-    cover: buildCoverIndex(notes, (n) => n.end),
-    soundCover: buildCoverIndex(notes, (n) => n.soundEnd),
-    tempos: map.changes,
-    channels: [...channels.values()].sort((a, b) => a.channel - b.channel).map((c) => ({ ...c, programs: [...c.programs] })),
-    lowestNote,
-    highestNote,
-    ...pitchRange(notes),
-  };
-}
 
 // ---------------------------------------------------------------- practice helpers
 
@@ -196,12 +120,6 @@ export function barAt(bars, t) {
   let bar = bars[0]?.bar ?? 1;
   for (const b of bars) if (b.time <= t + 1e-6) bar = b.bar; else break;
   return bar;
-}
-
-export function channelName(c) {
-  if (c.channel === DRUM_CHANNEL) return 'Channel 10 · percussion';
-  const names = c.programs.map((p) => GM_PROGRAMS[p]);
-  return `Channel ${c.channel + 1} · ${names[0]}${names.length > 1 ? ` + ${names.length - 1} more` : ''}`;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -471,6 +389,10 @@ function initPlayer(root) {
   let panning = false;
   let mode = 'roll';
   const fallingCache = {};
+  let lyrics = null; // lines of a karaoke file (lyrics-core.mjs), or null
+  let shownLyric = null;
+  let lineAt = null;
+  let wakeLock = null;
   const muted = new Set();
   const soloed = new Set();
   const partVolumes = new Map();
@@ -508,6 +430,7 @@ function initPlayer(root) {
   function draw() {
     if (!cssWidth) return;
     const t = songTime();
+    if (lyrics) drawLyrics(t);
     const range = song ? loopRange(markA, markB, song.duration) : null;
     const loopMark = range ? { ...range, on: loopToggle.checked } : markA !== null ? { start: markA, end: markA, on: false } : null;
     if (mode === 'falling') {
@@ -526,6 +449,40 @@ function initPlayer(root) {
         seek.value = String(Math.min(t, song.duration));
         seek.setAttribute('aria-valuetext', formatTime(Math.min(t, song.duration), 1));
       }
+    }
+  }
+
+  /** The line being sung with the words sung so far marked, and the next line under it. */
+  function drawLyrics(t) {
+    const i = lineAt(lyrics, t);
+    const line = lyrics[i];
+    const sung = line ? line.words.filter((w) => w.time <= t + 1e-6).length : 0;
+    const key = `${i}:${sung}`;
+    if (key === shownLyric) return;
+    shownLyric = key;
+    const part = (from, to) => (line ? line.words.slice(from, to).map((w) => w.text).join('') : '');
+    $('mp-lyric-sung').textContent = part(0, sung);
+    $('mp-lyric-rest').textContent = part(sung);
+    $('mp-lyric-next').textContent = lyrics[i + 1]?.text ?? '';
+  }
+
+  /** Shows the words of a karaoke file under the piano roll. The code for them is fetched only when a file has text. */
+  async function loadLyrics() {
+    const current = song;
+    lyrics = null;
+    shownLyric = null;
+    $('mp-lyrics').hidden = true;
+    if (!song.smf.tracks.some((track) => track.events.some((e) => e.kind === 'meta' && (e.metaType === 0x05 || e.metaType === 0x01)))) return;
+    try {
+      const core = await import('./lyrics-core.mjs');
+      const found = core.extractLyrics(song.file, { pattern: song.pattern });
+      if (song !== current || !found.lines.length) return;
+      lineAt = core.lineAt;
+      lyrics = found.lines;
+      $('mp-lyrics').hidden = false;
+      redraw();
+    } catch {
+      // The song still plays without its words.
     }
   }
 
@@ -580,21 +537,46 @@ function initPlayer(root) {
     schedule();
   }
 
+  /** Creates and wakes the audio output. Call it directly in a click or key handler: Safari allows sound only there. */
+  function unlockAudio() {
+    if (!audio) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      audio = new Context({ latencyHint: 'interactive' });
+      synth = new PreviewSynth(audio);
+      synth.setVolume(Number(volume.value) / 100);
+      // A phone call, another app or a locked screen can stop the output. Pause instead of leaving a frozen playhead.
+      audio.addEventListener('statechange', () => {
+        if (!playing || audio.state === 'running') return;
+        pause();
+        status.textContent = `Playback was interrupted at ${formatTime(position, 1)}. Press Play to go on.`;
+      });
+    }
+    // iOS treats web audio as a sound effect that the silent switch mutes, unless the page says that it plays music.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
+    return audio.resume();
+  }
+
+  /** Keeps a phone screen on while a song plays, where the browser allows it. */
+  async function holdScreen() {
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (playing && !wakeLock) wakeLock = lock; else lock?.release();
+    } catch {
+      // Refused, for example in battery saver mode.
+    }
+  }
+
   async function play() {
     if (!song || playing) return;
+    const wanted = song;
     try {
-      if (!audio) {
-        const Context = window.AudioContext || window.webkitAudioContext;
-        audio = new Context({ latencyHint: 'interactive' });
-        synth = new PreviewSynth(audio);
-        synth.setVolume(Number(volume.value) / 100);
-      }
-      await audio.resume();
+      await unlockAudio();
     } catch {
-      status.textContent = 'Audio playback is not available in this browser.';
+      status.textContent = 'Sound could not start. Press Play again; if that does not help, try another browser.';
       track('midi-player', 'error', source);
       return;
     }
+    if (playing || song !== wanted) return; // pressed twice, or another file opened, while the sound was starting
     if (position >= song.duration) position = 0;
     const range = activeLoop();
     if (range && (position < range.start || position >= range.end)) position = range.start;
@@ -605,6 +587,7 @@ function initPlayer(root) {
     playButton.textContent = 'Pause';
     playButton.setAttribute('aria-pressed', 'true');
     status.textContent = `Playing from ${formatTime(position, 1)}.`;
+    holdScreen();
     if (!counted) { counted = true; track('midi-player', 'play', source); }
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(loop);
@@ -614,6 +597,8 @@ function initPlayer(root) {
     if (playing) position = Math.min(songTime(), song.duration);
     playing = false;
     clearInterval(timer);
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
     synth?.stopRun();
     playButton.textContent = 'Play';
     playButton.setAttribute('aria-pressed', 'false');
@@ -819,6 +804,7 @@ function initPlayer(root) {
       (song.pedalled ? `. The sustain pedal holds ${song.pedalled} note${song.pedalled === 1 ? '' : 's'}.` : '.');
     describeCanvas();
     buildMixer();
+    loadLyrics();
     resize();
     status.textContent = `Loaded ${name}${readMs > 400 ? ` in ${(readMs / 1000).toFixed(1)} s` : ''}. ` +
       (song.notes.length ? 'Press Play or the space bar.' : 'It has no notes to play; the analyzer shows what it does contain.');
@@ -933,11 +919,15 @@ function initPlayer(root) {
     b.addEventListener('click', async () => {
       const name = exampleName(b.dataset.demo);
       if (!name) return;
+      // Now, inside the click: after the download Safari would no longer count this as the visitor's action.
+      try { unlockAudio().catch(() => {}); } catch { /* play() reports it */ }
       await loadSiteFile(name, 'demo');
       if (song && fileName === name) {
         if (b.dataset.view) setMode(b.dataset.view);
         stage.scrollIntoView?.({ block: 'nearest' });
         playButton.focus({ preventScroll: true });
+        await play();
+        if (playing) status.textContent = `Loaded ${name} and playing. Press Pause or the space bar to pause.`;
       }
     });
   }
@@ -949,6 +939,7 @@ function initPlayer(root) {
     const parts = song.parts.filter((p) => partAudible(p.key)).length;
     wavStatus.textContent = `Rendering ${parts} of ${song.parts.length} part(s) to WAV on your device…`;
     try {
+      const { renderSong } = await import('./wav-core.mjs'); // only fetched when someone exports
       const result = await renderSong(song, { include: (channel, n) => audible(n), pedal: pedalOn(), volumes: partVolumes });
       const name = fileName.replace(/\.(mid|midi|rmi|kar)$/i, '') + '.wav';
       download(result.wav, name, 'audio/wav');
@@ -998,7 +989,14 @@ function initPlayer(root) {
   $('mp-back').addEventListener('click', () => seekTo(songTime() - 5));
   $('mp-forward').addEventListener('click', () => seekTo(songTime() + 5));
   seek.addEventListener('pointerdown', () => (seeking = true));
-  seek.addEventListener('pointerup', () => (seeking = false));
+  for (const type of ['pointerup', 'pointercancel']) seek.addEventListener(type, () => (seeking = false));
+  // The slider moves in tenths of a second, which is right for dragging but far too small a step for the arrow keys.
+  seek.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (!step || !song || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    seekTo(songTime() + step);
+  });
   seek.addEventListener('input', () => {
     seek.setAttribute('aria-valuetext', formatTime(Number(seek.value), 1));
     seekTo(Number(seek.value));

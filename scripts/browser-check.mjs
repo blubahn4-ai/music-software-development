@@ -14,6 +14,8 @@ import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
 import { MIDI_TOOLS } from '../src/tools/handoff.mjs';
+import { listZip } from '../src/lib/zip.mjs';
+import { denseFile, hostileSmpteFile, karaokeFile, lateNoteFile, lateSmpteFile, patternLyricsFile } from './fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -84,7 +86,179 @@ if (/^https?:\/\//.test(target)) {
 // BROWSER_PATH: use an installed browser binary (for example Google Chrome) instead of Playwright's download.
 const browser = await engine.launch(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {});
 const profiles = [['iPhone 13', playwright.devices['iPhone 13']], ['Desktop 1280', { viewport: { width: 1280, height: 900 } }]];
-for (const [label, profile] of profiles) {
+
+/**
+ * Lyrics of format 2 patterns, and piano-roll exports that are complete or refused. Run at 320, 390 and 1280 px.
+ * SHOTS_DIR: also save pictures of the main states there.
+ */
+async function lyricsAndRollFlows(label, open) {
+  const midi = (name, bytes) => ({ name, mimeType: 'audio/midi', buffer: Buffer.from(bytes) });
+  const shot = async (page, name, selector) => {
+    if (!process.env.SHOTS_DIR) return;
+    await page.waitForTimeout(500); // the page may still be scrolling to its result
+    await page.$eval(selector, (el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: join(process.env.SHOTS_DIR, `${name}-${page.viewportSize().width}.png`) });
+  };
+  const saved = async (page, button) => {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(button)]);
+    return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) };
+  };
+  const text = (page, id) => page.textContent(id);
+  const shown = (page, id) => page.$eval(id, (el) => el.getClientRects().length > 0);
+  const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 0);
+
+  const words = await open('/tools/midi-lyrics/');
+  await words.setInputFiles('#mly-file', midi('technical.kar', karaokeFile()));
+  await words.waitForSelector('#mly-result:not([hidden])');
+  await shot(words, 'lyrics-ordinary', '#mly-status');
+  ok(`${label} lyrics .kar: one song, so no pattern list`, !(await shown(words, '#mly-pattern-box')) && /^technical\.kar: 5 lines/.test(await text(words, '#mly-status')), await text(words, '#mly-status'));
+  const kar = [];
+  for (const format of ['lrc', 'words', 'srt', 'txt']) {
+    await words.selectOption('#mly-format', format);
+    const file = await saved(words, '#mly-download');
+    kar.push(`${file.name}:${file.bytes.toString() === await text(words, '#mly-output') && /First|<00:00\.50>/.test(file.bytes)}`);
+  }
+  ok(`${label} lyrics .kar: all four formats are saved as shown`, kar.join() === 'technical.lrc:true,technical.lrc:true,technical.srt:true,technical.txt:true', kar.join());
+
+  await words.selectOption('#mly-format', 'lrc');
+  await words.setInputFiles('#mly-file', midi('patterns.mid', patternLyricsFile()));
+  await words.waitForFunction(() => /^patterns\.mid/.test(document.getElementById('mly-status').textContent));
+  const list = await words.$$eval('#mly-pattern option', (o) => o.map((x) => x.textContent + (x.selected ? '*' : '')).join('|'));
+  ok(`${label} lyrics format 2: patterns are listed and the first with words is open`, list === 'Pattern 1 of 4 (no lyrics)|Pattern 2 of 4*|Pattern 3 of 4|Pattern 4 of 4 (no lyrics)' && await shown(words, '#mly-pattern'), list);
+  ok(`${label} lyrics format 2: pattern 2 uses its own tempo`, (await text(words, '#mly-output')) === '[00:00.25]pattern two lyric events\n', await text(words, '#mly-output'));
+  await shot(words, 'lyrics-pattern-selector', '#mly-status');
+  await words.selectOption('#mly-source', '1');
+  ok(`${label} lyrics format 2: another set of words in the same pattern`, (await text(words, '#mly-output')) === '[00:00.25]pattern two\n[00:00.50]text events\n', await text(words, '#mly-output'));
+  await words.click('#mly-copy');
+  await words.waitForFunction(() => document.getElementById('mly-copied').textContent);
+  await words.focus('#mly-pattern');
+  await words.selectOption('#mly-pattern', '2');
+  const three = await saved(words, '#mly-download');
+  ok(`${label} lyrics format 2: changing pattern resets the track choice, the preview and the download`,
+    (await text(words, '#mly-output')) === '[00:01.00]pattern three\n' && three.name === 'patterns-pattern-3.lrc' && three.bytes.toString() === '[00:01.00]pattern three\n'
+      && !(await shown(words, '#mly-source-box')) && (await text(words, '#mly-copied')) === '' && /pattern 3 of 4: 1 line /.test(await text(words, '#mly-status')), `${three.name} ${await text(words, '#mly-status')}`);
+  await words.selectOption('#mly-pattern', '0');
+  ok(`${label} lyrics format 2: a pattern without words shows no old words, and the list stays`,
+    !(await shown(words, '#mly-result')) && (await text(words, '#mly-output')) === '' && await shown(words, '#mly-pattern') && /pattern 1 of 4 has no lyrics\. Choose another/.test(await text(words, '#mly-status')), await text(words, '#mly-status'));
+  await shot(words, 'lyrics-pattern-without-words', '#mly-status');
+  await words.selectOption('#mly-pattern', '1');
+  ok(`${label} lyrics format 2: back to pattern 2 starts at its first set of words`, (await text(words, '#mly-output')) === '[00:00.25]pattern two lyric events\n', await text(words, '#mly-output'));
+  await words.setInputFiles('#mly-file', midi('notes-only.mid', lateNoteFile(2)));
+  await words.waitForFunction(() => /^notes-only\.mid has no lyrics inside/.test(document.getElementById('mly-status').textContent));
+  ok(`${label} lyrics: a new file clears the patterns, words and preview of the last one`, !(await shown(words, '#mly-pattern-box')) && !(await shown(words, '#mly-result')) && (await text(words, '#mly-output')) === '');
+  await words.setInputFiles('#mly-file', midi('patterns.mid', patternLyricsFile()));
+  await words.waitForSelector('#mly-result:not([hidden])');
+  await words.setInputFiles('#mly-file', { name: 'broken.mid', mimeType: 'audio/midi', buffer: Buffer.from('this is not a MIDI file') });
+  await words.waitForFunction(() => document.getElementById('mly-error').textContent);
+  ok(`${label} lyrics: an unreadable file clears the last one too`, !(await shown(words, '#mly-pattern-box')) && !(await shown(words, '#mly-result')) && (await text(words, '#mly-status')) === '', await text(words, '#mly-error'));
+  ok(`${label} lyrics flows: no page errors or overflow`, !words.errors.length && await fits(words), words.errors.join(' | '));
+  await words.close();
+
+  // The player shows the words of the pattern it plays.
+  const player = await open('/tools/midi-player/');
+  await player.setInputFiles('#mp-file', midi('patterns.mid', patternLyricsFile()));
+  await player.waitForSelector('#mp-ui:not([hidden])');
+  const sung = [];
+  for (const pattern of ['1', '2', '0']) {
+    await player.selectOption('#mp-pattern', pattern);
+    await player.waitForFunction((v) => document.getElementById('mp-pattern').value === v && /^Loaded/.test(document.getElementById('mp-status').textContent), pattern);
+    await player.waitForTimeout(300);
+    sung.push((await shown(player, '#mp-lyrics')) ? (await player.$eval('#mp-lyrics', (el) => [...el.querySelectorAll('#mp-lyric-sung, #mp-lyric-rest, #mp-lyric-next')].map((n) => n.textContent).join(''))).trim() : '-');
+  }
+  ok(`${label} player lyrics follow the pattern`, sung.join('|') === 'pattern two lyric events|pattern three|-' && !player.errors.length, `${sung.join('|')} ${player.errors.join(' | ')}`);
+  await player.close();
+
+  const roll = await open('/tools/printable-piano-roll/');
+  const openRoll = async (name, bytes) => {
+    await roll.setInputFiles('#ppr-file', midi(name, bytes));
+    await roll.waitForFunction((n) => document.getElementById('ppr-status').textContent.startsWith(n), name, { timeout: 60000 });
+  };
+  const status = () => text(roll, '#ppr-status');
+  const range = async (from, to) => { for (const [id, v] of [['#ppr-from', from], ['#ppr-to', to]]) { await roll.fill(id, String(v)); await roll.press(id, 'Tab'); } };
+  // Notes are grey when "A colour for each part" is off, and nothing else on the page has that colour.
+  const noteCount = (svg) => (String(svg).match(/<rect[^>]*fill="#444444"/g) ?? []).length;
+  const zipNotes = (bytes) => ({ files: listZip(new Uint8Array(bytes)).length, notes: noteCount(bytes.toString('latin1')) });
+  const printed = () => roll.evaluate(() => {
+    let calls = 0;
+    window.print = () => { calls++; };
+    document.getElementById('ppr-print').click();
+    const paper = document.getElementById('ppr-paper');
+    const out = { calls, pages: paper?.children.length ?? 0, notes: paper?.querySelectorAll('rect[fill="#444444"]').length ?? 0 };
+    window.dispatchEvent(new Event('afterprint'));
+    return out;
+  });
+
+  await openRoll('late.mid', lateNoteFile(10500));
+  await roll.uncheck('#ppr-colour');
+  ok(`${label} printable roll: a note in bar 10,500 is counted and laid out`, /^late\.mid: 2 notes on 875 pages\.$/.test(await status()), await status());
+  const warning = await text(roll, '#ppr-limit');
+  ok(`${label} printable roll: too many pages to print or zip gives a warning and stops both`,
+    warning === 'This is 875 pages. At most 100 can be printed at once, and at most 500 saved in one ZIP. Choose more bars per row, or a range: bars 1 to 1,200 fill 100 pages.'
+      && await shown(roll, '#ppr-limit') && await roll.isDisabled('#ppr-print') && await roll.isDisabled('#ppr-zip') && await roll.isEnabled('#ppr-png'), warning);
+  await shot(roll, 'roll-too-many-pages', '#ppr-status');
+  await range(10489, 10500);
+  ok(`${label} printable roll: the end of the song by range`, /^late\.mid: 1 of 2 notes on 1 page, bars 10,489 to 10,500 of 10,500\.$/.test(await status()) && !(await shown(roll, '#ppr-limit')), await status());
+  const lastSvg = await saved(roll, '#ppr-svg');
+  const lastPng = await saved(roll, '#ppr-png');
+  const lastZip = await saved(roll, '#ppr-zip');
+  const lastPrint = await printed();
+  ok(`${label} printable roll: SVG, PNG, ZIP and print of that range hold its one note`,
+    lastSvg.name === 'late-bars-10489-10500-page-01.svg' && noteCount(lastSvg.bytes) === 1 && lastPng.bytes.readUInt32BE(16) === 2240 && JSON.stringify(zipNotes(lastZip.bytes)) === '{"files":1,"notes":1}' && JSON.stringify(lastPrint) === '{"calls":1,"pages":1,"notes":1}',
+    `${lastSvg.name} ${noteCount(lastSvg.bytes)} ${lastPng.bytes.length} ${JSON.stringify(zipNotes(lastZip.bytes))} ${JSON.stringify(lastPrint)}`);
+  await shot(roll, 'roll-range', '#ppr-status');
+  await roll.selectOption('#ppr-bars', '16');
+  await range(1, 10500);
+  const wide = zipNotes((await saved(roll, '#ppr-zip')).bytes);
+  ok(`${label} printable roll: 16 bars a row fits the whole song in one ZIP`, /2 notes on 219 pages/.test(await status()) && wide.files === 219 && wide.notes === 2 && await roll.isDisabled('#ppr-print'), `${await status()} ${JSON.stringify(wide)}`);
+  await roll.selectOption('#ppr-bars', '4');
+
+  await openRoll('smpte.mid', lateSmpteFile(30000));
+  ok(`${label} printable roll: SMPTE file is counted in seconds, and its export is bounded`, /2 notes on 1,251 pages/.test(await status()) && await roll.isDisabled('#ppr-zip') && (await text(roll, '#ppr-from-label')) === 'From second' && /seconds 0 to 2,400 fill 100 pages/.test(await text(roll, '#ppr-limit')), `${await status()} ${await text(roll, '#ppr-limit')}`);
+  await range(29998, 30002);
+  ok(`${label} printable roll: SMPTE range`, /^smpte\.mid: 1 of 2 notes on 1 page, seconds 29,998 to 30,002 of 30,002\.$/.test(await status()), await status());
+  await openRoll('endless.mid', hostileSmpteFile());
+  ok(`${label} printable roll: an endless SMPTE file is refused with advice, and nothing old stays`,
+    /nothing is drawn yet/.test(await status()) && /11,184,811 pages\. At most 10,000/.test(await text(roll, '#ppr-limit')) && !(await shown(roll, '#ppr-sheet')) && !(await roll.$('#ppr-preview svg')), `${await status()} ${await text(roll, '#ppr-limit')}`);
+  await shot(roll, 'roll-refused', '#ppr-status');
+  await range(0, 24);
+  ok(`${label} printable roll: a range opens an endless file`, /1 of 2 notes on 1 page/.test(await status()) && Boolean(await roll.$('#ppr-preview svg')), await status());
+
+  await openRoll('large.mid', denseFile(50000, 64));
+  const large = zipNotes((await saved(roll, '#ppr-zip')).bytes);
+  const savedText = await text(roll, '#ppr-saving');
+  const largePrint = await printed();
+  ok(`${label} printable roll: 50,000 notes, all in the ZIP and all printed`, /50,000 notes on 66 pages/.test(await status()) && large.files === 66 && large.notes === 50000 && largePrint.pages === 66 && largePrint.notes === 50000, `${await status()} ${JSON.stringify(large)} ${JSON.stringify(largePrint)}`);
+  ok(`${label} printable roll: the ZIP says what it holds`, savedText === 'Saved large-piano-roll.zip with 66 pages.', savedText);
+  await openRoll('solid.mid', denseFile(45000, 1920));
+  ok(`${label} printable roll: a page with too many notes is refused, not thinned`, /Page 1 would hold 23,040 notes\. At most 20,000/.test(await text(roll, '#ppr-limit')) && await roll.isDisabled('#ppr-png') && !(await roll.$('#ppr-preview svg')), await text(roll, '#ppr-limit'));
+  const refused = await printed();
+  ok(`${label} printable roll: such a song is not printed in part`, refused.calls === 0 && refused.pages === 0 && /Nothing was sent to the printer/.test(await text(roll, '#ppr-saving')), `${JSON.stringify(refused)} ${await text(roll, '#ppr-saving')}`);
+  // Changing a setting while a ZIP is being made drops the ZIP. The clock is sped up, so that a fast machine pauses after every page too.
+  await openRoll('large.mid', denseFile(50000, 64));
+  let stray = 0;
+  roll.on('download', () => { stray++; });
+  await roll.evaluate(() => { let t = 0; performance.now = () => (t += 100); document.getElementById('ppr-zip').click(); document.getElementById('ppr-to').value = '4'; document.getElementById('ppr-to').dispatchEvent(new Event('change')); });
+  await roll.waitForTimeout(1500);
+  ok(`${label} printable roll: a changed setting drops the ZIP that was being made`, stray === 0 && await roll.isEnabled('#ppr-zip') && (await text(roll, '#ppr-saving')) === '', `${stray} downloads; ${await text(roll, '#ppr-saving')}`);
+
+  await openRoll('patterns.mid', patternLyricsFile());
+  await roll.selectOption('#ppr-pattern', '1');
+  const pattern = await saved(roll, '#ppr-svg');
+  ok(`${label} printable roll: the file name says which pattern`, pattern.name === 'patterns-pattern-2-page-01.svg', pattern.name);
+  await roll.click('#ppr-sample');
+  await roll.waitForFunction(() => /^demo-bach/.test(document.getElementById('ppr-status').textContent));
+  const bach = zipNotes((await saved(roll, '#ppr-zip')).bytes);
+  ok(`${label} printable roll: an ordinary song has no warning, and its ZIP is complete`, /^demo-bach-prelude-in-c\.mid: 181 notes on 1 page\.$/.test(await status()) && !(await shown(roll, '#ppr-limit')) && bach.files === 1 && bach.notes >= 181, `${await status()} ${JSON.stringify(bach)}`);
+  await shot(roll, 'roll-ordinary', '#ppr-status');
+  const labelled = await roll.$$eval('#ppr-options input, #ppr-options select', (els) => els.filter((e) => !e.labels?.length).map((e) => e.id));
+  const small = await roll.$$eval('#ppr-options button, #ppr-options select, #ppr-options input[type="number"]', (els) => els.filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.id));
+  ok(`${label} printable roll flows: labels, 44 px controls, no page errors or overflow`, !labelled.length && !small.length && !roll.errors.length && await fits(roll), [...labelled, ...small, ...roll.errors].join(' | '));
+  await roll.close();
+}
+
+/** A browser window for one profile, and a function that opens a page in it and collects the page's errors. */
+async function openContext(profile) {
   const context = await browser.newContext({ ...profile, acceptDownloads: true });
   await context.route('**/api/usage', (route) => route.continue({ headers: { ...route.request().headers(), 'x-usage-test': '1' } }));
   await context.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP blocked ${e.violatedDirective} ${e.blockedURI}`)));
@@ -97,6 +271,18 @@ for (const [label, profile] of profiles) {
     page.status = response?.status();
     return page;
   };
+  return { context, open };
+}
+
+// The narrowest phones get the changed flows only; the full run below covers 390 and 1280 px.
+{
+  const { context, open } = await openContext(playwright.devices['iPhone SE']);
+  await lyricsAndRollFlows('iPhone SE 320', open);
+  await context.close();
+}
+
+for (const [label, profile] of profiles) {
+  const { context, open } = await openContext(profile);
 
   // Every page: loads, no script or CSP errors, no sideways scrolling, no axe violations; tools: open their sample.
   for (const path of paths) {
@@ -184,6 +370,11 @@ for (const [label, profile] of profiles) {
   const parts = await demo.$$eval('#mp-channels li strong', (els) => els.map((e) => e.textContent));
   ok(`${label} player demo: two hands as separate parts`, parts.join('|') === 'Right hand|Left hand', parts.join('|'));
   ok(`${label} player demo: opens in the falling-notes view`, (await demo.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /^Falling notes of 181 notes/.test(await demo.getAttribute('#mp-roll', 'aria-label')), await demo.getAttribute('#mp-roll', 'aria-label'));
+  // A demo starts on the click that chose it. Everything below is measured from a stopped player at 0:00.
+  const playing = await demo.waitForFunction(() => document.getElementById('mp-play').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 }).then(() => true, () => false);
+  if (playing || (await demo.evaluate(() => new AudioContext().resume().then(() => true, () => false)))) ok(`${label} player demo: one click plays it`, playing, await demo.textContent('#mp-status'));
+  else record('SKIP', `${label} player demo: one click plays it`, 'this environment cannot start audio');
+  await demo.click('#mp-stop');
   const painted = () => demo.evaluate(() => {
     const c = document.getElementById('mp-roll');
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -237,12 +428,65 @@ for (const [label, profile] of profiles) {
   ok(`${label} player: no sideways scrolling with a song loaded`, overflow <= 0, `${overflow}px`);
   const small = await demo.$$eval('#mp button, #mp input[type="range"], #mp select, #mp summary', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent.trim()).slice(0, 5));
   ok(`${label} player: controls at least 44 px high`, !small.length, small.join(', '));
+  await demo.click('#mp-stop');
+  await demo.focus('#mp-seek');
+  await demo.keyboard.press('ArrowRight');
+  await demo.keyboard.press('ArrowRight');
+  await demo.waitForTimeout(100);
+  ok(`${label} player: arrow keys move the position slider by 1 s`, Math.abs(secs(await demo.textContent('#mp-time')) - 2) < 0.11, await demo.textContent('#mp-time'));
+  const words = await open('/tools/midi-player/?example=lyrics-karaoke-sample.mid');
+  await words.waitForSelector('#mp-lyrics:not([hidden])');
+  await words.focus('#mp-seek');
+  for (let i = 0; i < 4; i++) await words.keyboard.press('ArrowRight');
+  await words.waitForTimeout(100);
+  const sung = await words.$eval('#mp-lyrics', (el) => [...el.querySelectorAll('#mp-lyric-sung, #mp-lyric-rest, #mp-lyric-next')].map((n) => n.textContent).join('|'));
+  ok(`${label} player lyrics: words sung so far, the rest and the next line`, sung === 'Each sylla|ble has a time|The slash starts a line', sung);
+  ok(`${label} player lyrics: no page errors`, !words.errors.length, words.errors.join(' | '));
+  await words.close();
   const deep = await open('/tools/midi-player/?example=demo-fur-elise.mid&view=falling');
   await deep.waitForSelector('#mp-ui:not([hidden])');
   ok(`${label} player deep link: demo in the falling-notes view`, (await deep.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /sustain pedal holds 30 notes/.test(await deep.textContent('#mp-info')), await deep.textContent('#mp-info'));
   ok(`${label} player demo flows: no page errors`, !demo.errors.length && !deep.errors.length, [...demo.errors, ...deep.errors].join(' | '));
   await deep.close();
   await demo.close();
+
+  // New tools: results, downloads and the hand-off from the player.
+  const lyricsPage = await open('/tools/midi-lyrics/');
+  await lyricsPage.click('button[data-sample="/downloads/lyrics-karaoke-sample.mid"]');
+  await lyricsPage.waitForSelector('#mly-result:not([hidden])');
+  await lyricsPage.selectOption('#mly-format', 'srt');
+  const [srt] = await Promise.all([lyricsPage.waitForEvent('download'), lyricsPage.click('#mly-download')]);
+  const srtText = readFileSync(await srt.path(), 'utf8');
+  ok(`${label} lyrics: SRT download`, srt.suggestedFilename() === 'lyrics-karaoke-sample.srt' && srtText.startsWith('1\n00:00:00,500 --> 00:00:03,000\nThis line starts a verse\n'), srtText.slice(0, 80));
+  ok(`${label} lyrics: no page errors`, !lyricsPage.errors.length, lyricsPage.errors.join(' | '));
+  await lyricsPage.close();
+
+  const paper = await open('/tools/printable-piano-roll/');
+  await paper.click('#ppr-sample');
+  await paper.waitForSelector('#ppr-preview svg');
+  await paper.selectOption('#ppr-bars', '2');
+  await paper.selectOption('#ppr-rows', '1');
+  ok(`${label} printable roll: 12 bars at 2 a row and 1 row a page make 6 pages`, /181 notes on 6 pages/.test(await paper.textContent('#ppr-status')), await paper.textContent('#ppr-status'));
+  await paper.click('#ppr-next');
+  const [png] = await Promise.all([paper.waitForEvent('download'), paper.click('#ppr-png')]);
+  const pngBytes = readFileSync(await png.path());
+  ok(`${label} printable roll: PNG of page 2`, png.suggestedFilename() === 'demo-bach-prelude-in-c-page-02.png' && pngBytes.readUInt32BE(16) === 2240 && pngBytes.readUInt32BE(20) === 1584, `${png.suggestedFilename()} ${pngBytes.readUInt32BE(16)}x${pngBytes.readUInt32BE(20)}`);
+  const printed = await paper.evaluate(() => { window.print = () => {}; document.getElementById('ppr-print').click(); return document.querySelectorAll('#ppr-paper svg').length; });
+  ok(`${label} printable roll: every page goes to the printer`, printed === 6, printed);
+  ok(`${label} printable roll: no page errors or overflow`, !paper.errors.length && (await paper.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, paper.errors.join(' | '));
+  await paper.close();
+
+  await lyricsAndRollFlows(label, open);
+
+  const osc = await open('/web-audio-synthesizer/');
+  await osc.selectOption('#osc-type', 'square');
+  await osc.$eval('#osc-frequency', (el) => { el.value = '220'; el.dispatchEvent(new Event('input')); });
+  ok(`${label} oscillator: the code follows the controls`, /osc\.type = 'square';[^]*frequency\.value = 220;/.test(await osc.textContent('#osc-code')));
+  await osc.click('#osc-play');
+  await osc.waitForTimeout(300);
+  await osc.click('#osc-play');
+  ok(`${label} oscillator: starts and stops without errors`, !osc.errors.length && /Start/.test(await osc.textContent('#osc-play')), osc.errors.join(' | '));
+  await osc.close();
 
   const midiGuide = await open('/midi-files/');
   await midiGuide.click('main a[href="/tools/midi-player/?example=middle-c-one-beat.mid"]');
@@ -253,6 +497,12 @@ for (const [label, profile] of profiles) {
   const analyzer = await open('/tools/midi-file-analyzer/');
   await analyzer.click('#mfa-sample');
   await analyzer.waitForSelector('#mfa-results:not([hidden])');
+  const [notesCsv] = await Promise.all([analyzer.waitForEvent('download'), analyzer.click('#mfa-notes-csv')]);
+  const csvRows = readFileSync(await notesCsv.path(), 'utf8').trim().split('\r\n');
+  ok(`${label} analyzer: notes CSV has one row per note`, notesCsv.suggestedFilename() === 'sample-song-notes.csv' && csvRows.length === 72, `${csvRows.length} rows`);
+  await analyzer.click('#mfa-copy');
+  await analyzer.waitForFunction(() => document.getElementById('mfa-copied').textContent);
+  ok(`${label} analyzer: copy the summary`, /copied|selected/.test(await analyzer.textContent('#mfa-copied')), await analyzer.textContent('#mfa-copied'));
   await analyzer.click('#mfa-results a.handoff-play');
   await analyzer.waitForSelector('#mp-ui:not([hidden])');
   ok(`${label} analyzer: hands the analyzed sample to the player`, /sample-song\.mid/.test(await analyzer.textContent('#mp-status')));

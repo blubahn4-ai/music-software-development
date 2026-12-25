@@ -258,11 +258,13 @@ export function buildCoverIndex(notes, endOf = (n) => n.end, bucket = 1) {
   for (const n of notes) if (endOf(n) > last) last = endOf(n);
   const size = Math.min(Math.ceil(last / bucket) + 1, 1 << 22);
   const cover = new Int32Array(size).fill(notes.length);
+  // Notes are sorted by start, so every second from this note's start up to `done` already has an earlier note.
+  let done = -1;
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
-    const from = Math.max(0, Math.floor(n.start / bucket));
     const to = Math.min(size - 1, Math.floor(endOf(n) / bucket));
-    for (let b = from; b <= to; b++) if (cover[b] > i) cover[b] = i;
+    for (let b = Math.max(done + 1, Math.floor(n.start / bucket)); b <= to; b++) cover[b] = i;
+    if (to > done) done = to;
   }
   return { cover, bucket };
 }

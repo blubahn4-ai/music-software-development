@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Modules whose default export lists generated downloads: [{ file, bytes }]. */
-export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs', './site/demo-songs.mjs'];
+export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs', './site/demo-songs.mjs', './site/lyrics-samples.mjs'];
 
 export const origin = 'https://music-software-development.com';
 export const SITE_NAME = 'Music Software Development';
@@ -196,6 +196,38 @@ export function renderPage(page, pages, { indexable, usageCounting = false }) {
     '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';
 }
 
+/**
+ * A browser module without its whole-line comments, which are about a fifth of what a tool page downloads. The code
+ * itself is not touched. Returns the source unchanged if a template literal may span lines, because a line that looks
+ * like a comment could then be text.
+ */
+export function stripModuleComments(source) {
+  const out = source
+    .replace(/^[ \t]*\/\*[^]*?\*\/[ \t]*\n/gm, '')
+    .replace(/^[ \t]*\/\/.*\n/gm, '')
+    .replace(/\n{3,}/g, '\n\n');
+  return out.split('\n').some((line) => (line.match(/`/g)?.length ?? 0) % 2) ? source : out;
+}
+
+/** CSS without comments or indentation. A comment at the very start is kept: it can carry a licence notice. */
+export function stripCss(source) {
+  const head = /^\s*\/\*[^]*?\*\//.exec(source)?.[0] ?? '';
+  return head + source.slice(head.length).replace(/\/\*[^]*?\*\//g, '').replace(/^\s+/gm, '');
+}
+
+/** Lightens the copied assets. Modules a page links to for reading (the parser, the examples) keep their comments. */
+async function lightenAssets(outDir, pages) {
+  const readable = new Set(pages.flatMap((p) => [...p.content.matchAll(/<a [^>]*href="\/assets\/([^"#]+)"/g)].map((m) => m[1])));
+  for (const entry of await readdir(outDir + '/assets', { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = posix.join(entry.parentPath, entry.name);
+    const name = posix.relative(outDir + '/assets', file);
+    if (name.startsWith('examples/') || readable.has(name)) continue;
+    const strip = name.endsWith('.mjs') ? stripModuleComments : name.endsWith('.css') ? stripCss : null;
+    if (strip) await writeFile(file, strip(readFileSync(file, 'utf8')));
+  }
+}
+
 async function exists(path) {
   try {
     await access(path);
@@ -224,6 +256,7 @@ export async function build({
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir + '/assets', { recursive: true });
   await cp('src', outDir + '/assets', { recursive: true });
+  await lightenAssets(outDir, pages);
   for (const page of pages) {
     const file = page.path.endsWith('.html') ? outDir + page.path : outDir + page.path + 'index.html';
     await mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true });

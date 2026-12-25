@@ -21,16 +21,28 @@ export default {
   kind: 'guide',
   order: 20,
   title: 'MIDI file format: open and read .mid files',
-  description: 'Learn how to open and read MIDI files, compare MIDI type 0 and type 1, and understand chunks and delta times with playable examples and a tested reader.',
-  updated: '2026-12-14',
+  description: 'A MIDI file stores notes and timing, not sound. Open one in your browser, then see the .mid format byte by byte: header, tracks, delta times, type 0 and type 1.',
+  updated: '2026-12-24',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
   related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/', '/tools/midi-compare/'],
   content: `<h1>Standard MIDI File format</h1>
-<p>A Standard MIDI File (<code>.mid</code>, SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
+<p class="answer-brief"><strong>What is a MIDI file?</strong> A MIDI file (<code>.mid</code> or <code>.midi</code>) is a list of musical instructions: which note to play, when, how hard and on which instrument. It contains no recorded sound, so it is small, and it sounds different on every player. To open one now, use the <a href="/tools/midi-player/">MIDI player</a> to hear it or the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> to see what is inside.</p>
+<p>A Standard MIDI File (SMF) stores timed MIDI messages. It is made of <em>chunks</em>. One header chunk (<code>MThd</code>) is followed by one or more track chunks (<code>MTrk</code>). Every chunk starts with a 4-byte ASCII type and a 4-byte length. All multi-byte numbers in fixed-width fields are big-endian. This guide works through one complete file byte by byte, then covers every part you need to read and write real files.</p>
 
-<p class="answer-brief"><strong>In brief:</strong> a Standard MIDI File is a header chunk followed by track chunks. Each event carries a delta time in ticks, and the header sets how many ticks make a quarter note. The smallest complete example is below. To see the same bytes with their offsets, open a file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, or hear the one-beat example in the <a href="/tools/midi-player/?example=middle-c-one-beat.mid">MIDI player</a>.</p>
+<p><strong>The format in brief:</strong> a Standard MIDI File is a header chunk followed by track chunks. Each event carries a delta time in ticks, and the header sets how many ticks make a quarter note. The smallest complete example is below. To see the same bytes with their offsets, open a file in the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>, or hear the one-beat example in the <a href="/tools/midi-player/?example=middle-c-one-beat.mid">MIDI player</a>.</p>
 <h2 id="open-midi">How do I open a MIDI file?</h2>
 <p>A MIDI file contains note, timing and instrument instructions rather than recorded sound. To listen without installing a DAW, open it in the <a href="/tools/midi-player/">free online MIDI player and viewer</a>. To inspect its format, tracks and individual messages, use the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>. Both tools process the file in your browser.</p>
+<figure><table>
+<thead><tr><th>What you want from the file</th><th>Tool</th></tr></thead>
+<tbody>
+<tr><td>Hear it and watch the notes</td><td><a href="/tools/midi-player/">MIDI player</a></td></tr>
+<tr><td>See its tracks, tempo and events, or a CSV of its notes</td><td><a href="/tools/midi-file-analyzer/">MIDI file analyzer</a></td></tr>
+<tr><td>An audio file</td><td><a href="/tools/midi-to-wav/">MIDI to WAV converter</a></td></tr>
+<tr><td>Sheet music</td><td><a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a></td></tr>
+<tr><td>A piano roll on paper</td><td><a href="/tools/printable-piano-roll/">Printable piano roll</a></td></tr>
+<tr><td>The lyrics of a karaoke file</td><td><a href="/tools/midi-lyrics/">MIDI lyrics extractor</a></td></tr>
+<tr><td>A file that opens again after damage</td><td><a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a></td></tr>
+</tbody></table></figure>
 <p>Try the same original example in two ways: <a href="/tools/midi-player/?example=middle-c-one-beat.mid">hear and see middle C</a>, then <a href="/tools/midi-file-analyzer/?example=middle-c-one-beat.mid">inspect its bytes</a>. At 120 BPM and 480 ticks per quarter note, this note lasts 0.5 seconds. If you need separate instrument files rather than a single mixed track, use the <a href="/tools/midi-track-splitter/">MIDI channel splitter</a>.</p>
 <h2 id="example">A one-beat middle C</h2>
 <pre><code>4D 54 68 64 00 00 00 06 00 00 00 01 01 E0
@@ -124,7 +136,7 @@ ${code(C_VLQ)}
 <tr><td><code>FF 02 len</code></td><td>Copyright notice</td><td>Text</td></tr>
 <tr><td><code>FF 03 len</code></td><td>Sequence / track name</td><td>Text. In track 1 of format 1 it names the whole song.</td></tr>
 <tr><td><code>FF 04 len</code></td><td>Instrument name</td><td>Text</td></tr>
-<tr><td><code>FF 05 len</code></td><td>Lyric</td><td>Text, usually one syllable per event</td></tr>
+<tr><td><code>FF 05 len</code></td><td>Lyric</td><td>Text, usually one syllable per event (<a href="/tools/midi-lyrics/">extract them</a>)</td></tr>
 <tr><td><code>FF 06 len</code></td><td>Marker</td><td>Text, such as “Verse” or “Chorus”</td></tr>
 <tr><td><code>FF 07 len</code></td><td>Cue point</td><td>Text</td></tr>
 <tr><td><code>FF 20 01</code></td><td>MIDI channel prefix</td><td>Channel 0–15 for the meta and sysex events that follow</td></tr>

@@ -17,6 +17,8 @@ export const MIDI_TOOLS = [
   { path: '/tools/midi-track-splitter/', label: 'MIDI track splitter', verb: 'Save each track or channel' },
   { path: '/tools/midi-to-musicxml/', label: 'MIDI to MusicXML', verb: 'Turn it into sheet music' },
   { path: '/tools/midi-to-wav/', label: 'MIDI to WAV', verb: 'Render audio' },
+  { path: '/tools/printable-piano-roll/', label: 'Printable piano roll', verb: 'Print it or save PNG and SVG pages' },
+  { path: '/tools/midi-lyrics/', label: 'MIDI lyrics', verb: 'Save the lyrics as LRC, SRT or text' },
   { path: '/tools/midi-format-converter/', label: 'MIDI format converter', verb: 'Convert format 0 ↔ 1' },
   { path: '/tools/midi-compare/', label: 'MIDI compare', verb: 'Compare with another version' },
 ];

@@ -3,7 +3,7 @@ import { SPEEDS } from '../../src/tools/midi-player.mjs';
 
 const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const demoButtons = demos
-  .map((d) => `<button type="button" class="mp-demo" data-demo="${d.file}" data-view="${d.view}" title="${escapeHtml(d.description)}">${escapeHtml(d.button)}</button>`)
+  .map((d) => `<button type="button" class="mp-demo" data-demo="${d.file}" data-view="${d.view}" title="${escapeHtml(d.description)}"><span aria-hidden="true">▶ </span>${escapeHtml(d.button)}</button>`)
   .join('');
 const speedOptions = SPEEDS.map((s) => `<option value="${s}"${s === 1 ? ' selected' : ''}>${Math.round(s * 100)}%</option>`).join('');
 const transposeOptions = Array.from({ length: 25 }, (_, i) => i - 12)
@@ -44,6 +44,7 @@ export default {
     'Speed from 25% to 200% without changing pitch',
     'A–B loop snapped to bar lines',
     'Transpose by up to an octave',
+    'Karaoke lyrics under the notes',
     'WAV download',
     'Built-in demo songs',
     'Files never leave the device',
@@ -52,15 +53,15 @@ export default {
   scripts: ['/assets/tools/midi-player.mjs'],
   styles: ['/assets/tools/midi-player.css'],
   content: `<h1>MIDI player online</h1>
-<p>Play a MIDI file online for free, with no account or upload. Choose a .mid or .midi file, select <strong>Load the sample song</strong> or pick a demo song, then press <strong>Play</strong>. Notes scroll on a piano roll or fall onto a keyboard as they sound.</p>
+<p>Play a MIDI file online for free, with no account or upload. Choose a .mid or .midi file and press <strong>Play</strong>, or tap a demo song to hear it at once. Notes scroll on a piano roll or fall onto a keyboard as they sound.</p>
 <section class="tool mp" id="mp" aria-label="MIDI player">
 <div class="mp-drop" id="mp-drop">
 <label for="mp-file">Open a MIDI file (.mid, .midi, .kar or .rmi)</label>
 <input id="mp-file" type="file" accept=".mid,.midi,.rmi,.kar,audio/midi,audio/x-midi">
-<p>You can also drag a file onto this box. It stays on your device.</p>
-<button type="button" id="mp-sample">Load the sample song</button>
-<div class="mp-demos" role="group" aria-labelledby="mp-demos-label"><p id="mp-demos-label" class="mp-demos-label">Or play a demo song (public-domain pieces arranged for this player):</p>
+<p><span class="mp-drag-hint">You can also drag a file onto this box. </span>It stays on your device.</p>
+<div class="mp-demos" role="group" aria-labelledby="mp-demos-label"><p id="mp-demos-label" class="mp-demos-label">Or play a demo song now (public-domain pieces):</p>
 <div class="mp-demo-list">${demoButtons}</div></div>
+<button type="button" id="mp-sample" class="mp-secondary">Load the sample song</button>
 </div>
 <p id="mp-status" class="mp-status" role="status" aria-live="polite"></p>
 <div id="mp-error" class="mp-error" role="alert"></div>
@@ -81,6 +82,7 @@ export default {
 </div>
 <div class="mp-seek"><label for="mp-seek">Position</label><input id="mp-seek" type="range" min="0" max="1" step="0.1" value="0"></div>
 <div class="mp-roll-wrap"><canvas id="mp-roll" role="img" aria-label="Piano roll"></canvas></div>
+<div id="mp-lyrics" class="mp-lyrics" role="group" aria-label="Lyrics" hidden><span class="mp-lyric-line"><span id="mp-lyric-sung"></span><span id="mp-lyric-rest"></span></span><span id="mp-lyric-next"></span></div>
 </div>
 <div class="mp-view">
 <div><label for="mp-zoom">Zoom (pixels per second)</label><input id="mp-zoom" type="range" min="10" max="400" step="5" value="70" aria-valuetext="70 pixels per second"></div>
@@ -131,6 +133,7 @@ export default {
 <li><strong>Piano roll:</strong> time runs left to right and pitch bottom to top, with bar numbers, a playhead and the piano keys down the side. Zoom in to read a fast run, zoom out to see the shape of the whole song.</li>
 <li><strong>Falling notes:</strong> notes drop onto a piano keyboard and light the keys as they sound, the way piano-learning apps show a song. Switch with the <em>Falling notes</em> button or the V key.</li>
 <li><strong>Tracks and instruments:</strong> one row per part with the track name stored in the file, its General MIDI instrument (or drum kit on channel 10), its channel and note range. Many piano files keep the two hands as separate tracks on the same channel; they appear as separate rows, so you can solo one hand.</li>
+<li><strong>Lyrics:</strong> a karaoke (.kar) file, or a MIDI file with lyric events, shows its words under the notes and marks each syllable as it is sung. Try the <a href="/tools/midi-player/?example=lyrics-karaoke-sample.mid">karaoke format example</a>, or save the words with the <a href="/tools/midi-lyrics/">MIDI lyrics extractor</a>.</li>
 <li><strong>Details:</strong> the number of notes and parts, length, tempo or tempo changes, and how many notes the sustain pedal holds.</li>
 </ul>
 <p>For every event, byte by byte, use the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a>.</p>
@@ -151,7 +154,7 @@ export default {
 <h2 id="how-to">How to play a MIDI file online</h2>
 <ol>
 <li>Choose a .mid or .midi file, drag it onto the box, or pick a demo song. Karaoke (.kar) and RIFF (.rmi) files work too.</li>
-<li>Press <strong>Play</strong> or the space bar. Sound starts after this first click or key press, because browsers only allow audio once you interact with the page. If an iPhone plays nothing, check the ring/silent switch: iOS mutes web audio in silent mode.</li>
+<li>Press <strong>Play</strong> or the space bar. Sound starts after this first click or key press, because browsers only allow audio once you interact with the page. If an iPhone plays nothing, check the ring/silent switch. The player asks iOS to treat it as music, which should work from iOS 17; older versions mute web audio in silent mode.</li>
 <li>Watch the piano roll or the falling notes. Drag the Position slider, use −5 s and +5 s, or click the roll to jump.</li>
 <li>Use <strong>Mute</strong>, <strong>Solo</strong> and the volume sliders under <em>Tracks and instruments</em> to hear one part, for example to learn a bass line or check the drums.</li>
 <li>Press <strong>Download as WAV</strong> to render the parts selected by Mute and Solo, at their volume-slider levels, to an audio file. The WAV uses the file’s original tempo and pitches and starts at the beginning.</li>
@@ -159,6 +162,7 @@ export default {
 
 <h2 id="mobile">On a phone or tablet</h2>
 <ul>
+<li>Tap a demo song to hear it at once, or choose a file and press Play. The screen stays on while a song plays, if the browser allows it.</li>
 <li>Tap the piano roll to jump; drag it sideways to look ahead. Pinch with two fingers to zoom either view.</li>
 <li>In the falling-notes view, tap to play or pause.</li>
 <li>Every button and slider is at least 44 pixels high, and the page never scrolls sideways.</li>
@@ -166,7 +170,7 @@ export default {
 </ul>
 
 <h2 id="demos">The demo songs</h2>
-<p>The demo buttons load short arrangements written for this player from public-domain music. Each one shows a different feature:</p>
+<p>The demo buttons load and play short arrangements written for this player from public-domain music. Each one shows a different feature:</p>
 <ul>
 ${demos.map((d) => `<li><strong>${escapeHtml(d.title)}</strong>: ${escapeHtml(d.description)} <a href="/tools/midi-player/?example=${d.file}${d.view === 'falling' ? '&amp;view=falling' : ''}">Open it</a> or <a href="/downloads/${d.file}" download>download ${d.file}</a>.</li>`).join('\n')}
 </ul>
@@ -180,6 +184,7 @@ ${demos.map((d) => `<li><strong>${escapeHtml(d.title)}</strong>: ${escapeHtml(d.
 <li>Wrong key? Shift every note with the <a href="/tools/midi-transposer/">MIDI transposer</a>.</li>
 <li>Sloppy timing, uneven velocities or drums you don’t want? Use <a href="/tools/midi-cleanup/">MIDI cleanup</a> to quantize, even out velocities and remove the drum channel.</li>
 <li>Need one instrument on its own? Save each track or channel as a separate file with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</li>
+<li>Want it on paper? Make a <a href="/tools/printable-piano-roll/">printable piano roll</a> as PDF, PNG or SVG.</li>
 <li>Have sheet music instead? Convert MusicXML first with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</li>
 <li>Notes that never stop? The <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> tells a missing Note Off apart from a sustain pedal left down, and repairs it.</li>
 </ul>

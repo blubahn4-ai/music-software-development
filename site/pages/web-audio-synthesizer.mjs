@@ -1,5 +1,6 @@
 import { snippet } from '../../src/examples/source.mjs';
 import { piano } from '../data/piano.mjs';
+import { oscillatorCode } from '../../src/tools/osc-code.mjs';
 
 const range = (id, label, min, max, value, step = 1) =>
   `<div><label for="${id}">${label} <output for="${id}">${value}</output></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
@@ -9,15 +10,15 @@ export default {
   kind: 'guide',
   order: 35,
   title: 'Web Audio API oscillator and synthesizer tutorial',
-  description: 'Hear sine, square, triangle and sawtooth oscillators in a live Web Audio demo. Learn OscillatorNode, frequency, gain, ADSR and polyphonic JavaScript synthesis.',
-  updated: '2026-12-11',
+  description: 'Set an OscillatorNode’s waveform, frequency and detune, hear it live and copy the JavaScript. Then build a polyphonic synth with ADSR envelopes and MIDI input.',
+  updated: '2026-12-24',
   card: { rank: 4, name: 'Web Audio synthesizer', summary: 'Build a polyphonic synth with ADSR envelopes and Web MIDI input, with tested code and a live demo.' },
   related: ['/web-audio-timing/', '/web-midi-api/', '/tools/midi-note/', '/tools/pitch-bend-calculator/'],
-  scripts: ['/assets/tools/synth-demo.mjs'],
+  scripts: ['/assets/tools/synth-demo.mjs', '/assets/tools/oscillator-demo.mjs'],
   styles: ['/assets/tools/calculators.css'],
   content: `<h1>Build a synthesizer in JavaScript with the Web Audio API</h1>
 <p>This tutorial builds a small polyphonic synthesizer that runs in the browser with no libraries: oscillators, a low-pass filter, ADSR envelopes, voice allocation with stealing, a sustain pedal, and input from a MIDI keyboard through the Web MIDI API. The code is one module of about 150 lines, and the demo below runs exactly that code.</p>
-<p><strong>What is a Web Audio API oscillator?</strong> An <code>OscillatorNode</code> generates a periodic waveform at a frequency in hertz. Choose a waveform and press a key in the demo to hear it, or jump to the <a href="#oscillator-example">minimal JavaScript example</a> below.</p>
+<p><strong>What is a Web Audio API oscillator?</strong> An <code>OscillatorNode</code> generates a periodic waveform at a frequency in hertz. <a href="#oscillator-example">Try one and copy its code</a>, or play the full synth here first.</p>
 <section class="tool" id="synth-demo" aria-labelledby="demo-heading">
 <h2 id="demo-heading">Try it</h2>
 <p>Click or touch the keys, or turn on computer-keyboard playing (A W S E D F T G Y H U J K: one octave from C4; Z and X shift the octave). Connect a MIDI keyboard with the button.</p>
@@ -35,24 +36,20 @@ ${range('s-release', 'Release (ms)', 5, 4000, 350)}
 <noscript><p>The demo needs JavaScript. The code below works the same in your own page.</p></noscript>
 </section>
 <h2 id="oscillator-example">Create a Web Audio API oscillator in JavaScript</h2>
-<p>Call this function from a button click or key press in your own page. It creates a 440 Hz sine tone (A4) at low gain for a quarter of a second, with a short fade to avoid abrupt clicks. The live demo above already provides an interactive keyboard; this is a separate minimal example to copy.</p>
-<pre><code>async function playTone() {
-  const ctx = new AudioContext();
-  await ctx.resume();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const t = ctx.currentTime;
-  osc.type = 'sine';
-  osc.frequency.value = 440;
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(0.1, t + 0.01);
-  gain.gain.setValueAtTime(0.1, t + 0.23);
-  gain.gain.linearRampToValueAtTime(0, t + 0.25);
-  osc.connect(gain).connect(ctx.destination);
-  osc.onended = () =&gt; { osc.disconnect(); gain.disconnect(); ctx.close(); };
-  osc.start(t);
-  osc.stop(t + 0.25);
-}</code></pre>
+<p>Create the node with <code>ctx.createOscillator()</code>, set <code>type</code> and <code>frequency</code>, connect it to the output and call <code>start()</code>. Set the controls to hear the oscillator; the code below changes with them.</p>
+<section class="tool" id="osc-demo" aria-labelledby="osc-heading">
+<h3 id="osc-heading">Oscillator settings</h3>
+<div class="synth-controls">
+<div><label for="osc-type">Waveform</label><select id="osc-type"><option value="sine" selected>Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></div>
+${range('osc-frequency', 'Frequency', 55, 1760, '440', 1).replace('>440</output>', '>440 Hz</output>')}
+${range('osc-detune', 'Detune', -100, 100, '0', 1).replace('>0</output>', '>0 cents</output>')}
+${range('osc-level', 'Gain', 0.01, 0.2, '0.1', 0.01)}
+</div>
+<div class="calc-actions"><button type="button" id="osc-play">Start the oscillator</button><button type="button" id="osc-copy">Copy the code</button></div>
+<p id="osc-status" role="status" aria-live="polite">Turn your volume down first: a steady tone can be loud in headphones.</p>
+</section>
+<pre><code id="osc-code">${oscillatorCode().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+<p>Call this function from a button click or key press in your own page. It plays the tone for a quarter of a second, with a short fade at each end to avoid clicks.</p>
 <figure><table><caption>Built-in oscillator waveforms</caption><thead><tr><th scope="col">Type</th><th scope="col">Sound</th></tr></thead><tbody><tr><td>sine</td><td>Pure fundamental</td></tr><tr><td>triangle</td><td>Softer, odd harmonics</td></tr><tr><td>square</td><td>Brighter, odd harmonics</td></tr><tr><td>sawtooth</td><td>Bright, even and odd harmonics</td></tr></tbody></table></figure>
 <p>Use <code>frequency</code> for pitch, <code>detune</code> for cents and a separate gain node for loudness. An oscillator cannot be restarted once stopped; create a new oscillator for each note. See the <a href="https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode">OscillatorNode API reference</a> for parameters and custom waveforms. The <a href="/tools/midi-note/">MIDI note calculator</a> converts note numbers to frequencies.</p>
 <h2 id="architecture">The signal path</h2>

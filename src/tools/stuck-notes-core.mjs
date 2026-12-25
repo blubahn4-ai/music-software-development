@@ -8,7 +8,7 @@
 // Notes are paired per track, channel and key, first in, first out, the way extractNotes() and most sequencers
 // read them. Every other event is kept byte for byte. Inserted Note Offs use status 0x8n with release velocity 64.
 import { parseSmf, eventBytes, writeSmf, channelBytes, tempoMap, lastTickOf, writableFormat } from '../lib/smf.mjs';
-import { stuckNoteReport } from './midi-file-analyzer.mjs';
+import { stuckNoteReport } from './stuck-report.mjs';
 
 /** Longest length for a note whose Note Off is missing, in quarter notes (Infinity: until the end of the file). */
 export const MISSING_LENGTHS = { '1/16': 0.25, '1/8': 0.5, '1/4': 1, '1/2': 2, 'bar': 4, 'end': Infinity };

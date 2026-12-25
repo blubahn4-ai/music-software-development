@@ -182,13 +182,14 @@ export default {
   path: '/musicxml-basics/',
   kind: 'guide',
   order: 100,
-  title: 'MusicXML tutorial: structure, divisions and MIDI',
-  description: 'MusicXML explained with examples: score-partwise layout, divisions, chords, ties, voices, transposing parts and drums, plus sample files.',
-  updated: '2026-12-07',
+  title: 'MusicXML format: tutorial with example files',
+  description: 'What a MusicXML file is, how to open one, and how it is built: a complete example, then divisions, chords, ties, voices and .mxl, with scores to download.',
+  updated: '2026-12-24',
   card: { rank: 8, name: 'MusicXML basics', summary: 'Encode measures, chords, ties and accidentals, and convert MIDI ticks into MusicXML.', anchor: 'L003' },
   related: ['/tools/musicxml-validator/', '/tools/musicxml-measure-checker/', '/tools/midi-to-musicxml/', '/tools/musicxml-to-midi/', '/music-data-structures/', '/midi-files/', '/music-sdk/', '/tools/midi-chord-generator/'],
-  content: `<h1>MusicXML basics for programmers</h1>
-<p>MusicXML is the common exchange format for notation software. It represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
+  content: `<h1>MusicXML format basics for programmers</h1>
+<p class="answer-brief"><strong>What is MusicXML?</strong> MusicXML is an open, text-based file format for sheet music. Notation programs use it to exchange scores, because it keeps what a musician reads: measures, clefs, note spellings, ties and lyrics. Files end in <code>.musicxml</code> or <code>.xml</code>, or in <code>.mxl</code> when compressed. To open one, import it into a notation program such as MuseScore, or <a href="/tools/musicxml-to-midi/">convert it to MIDI</a> to hear it.</p>
+<p>This guide builds a score step by step. MusicXML represents a score as parts and measures. Unlike MIDI, it records what a musician reads: note spellings, ties, key signatures and printed note types. A note carries both a <code>&lt;duration&gt;</code> for timing and a <code>&lt;type&gt;</code> for its printed shape. A sequencer can derive both from tick positions, but it still has to choose a spelling such as C sharp or D flat, because MIDI does not record one.</p>
 <p>Have a file that will not open? Start with the <a href="/tools/musicxml-validator/">MusicXML validator</a> for XML and schema errors. If the file opens but has extra rests or uneven bars, use the <a href="/tools/musicxml-measure-checker/">measure duration checker</a>. To follow along without your own file, <a href="#samples">download the example scores</a>.</p>
 
 <h2 id="midi-vs-musicxml">MIDI and MusicXML side by side</h2>
