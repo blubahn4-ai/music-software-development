@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { karaokeFile, patternLyricsFile } from '../scripts/fixtures.mjs';
 import samples from '../site/lyrics-samples.mjs';
 import { parseSmf, textMeta, writeSmf, metaBytes, tempoMeta } from '../src/lib/smf.mjs';
-import { ENCODINGS, extractLyrics, lineAt, lrcTime, srtTime, toLrc, toSrt, toText } from '../src/tools/lyrics-core.mjs';
+import { ENCODINGS, extractLyrics, lineAt, lrcTime, patternsWithLyrics, srtTime, toLrc, toSrt, toText } from '../src/tools/lyrics-core.mjs';
+import { prepareSong } from '../src/tools/song-core.mjs';
 
 const read = (file) => extractLyrics(parseSmf(samples.find((s) => s.file === file).bytes));
 /** One track at 120 BPM, one event per quarter note (0.5 s), starting at tick 0. */
@@ -71,4 +73,52 @@ test('times round without overflowing, and lineAt finds the current line', () =>
   assert.equal(srtTime(3599.9996), '01:00:00,000');
   const lines = [{ start: 1 }, { start: 2 }];
   assert.deepEqual([0, 1, 1.9, 2, 9].map((t) => lineAt(lines, t)), [-1, 0, 0, 1, 1]);
+});
+
+// ---------------------------------------------------------------- patterns of a format 2 file
+
+const patternFile = parseSmf(patternLyricsFile());
+
+test('format 2: words in a later pattern are found, with that pattern’s own tempo', () => {
+  assert.deepEqual(patternsWithLyrics(patternFile), [false, true, true, false]);
+  assert.deepEqual(extractLyrics(patternFile).lines, [], 'pattern 1 has only notes');
+  const two = extractLyrics(patternFile, { pattern: 1 });
+  assert.deepEqual(two.lines.map((l) => [l.text, l.start, l.words.at(-1).time]), [['pattern two lyric events', 0.25, 1]], '240 BPM: a beat is 0.25 s');
+  const three = extractLyrics(patternFile, { pattern: 2 });
+  assert.deepEqual(three.lines.map((l) => [l.text, l.start, l.words.at(-1).time]), [['pattern three', 1, 2]], '60 BPM: a beat is 1 s');
+  assert.equal(toLrc(three), '[00:01.00]pattern three\n');
+});
+
+test('format 2: a pattern lists only its own words, under the track number of the file', () => {
+  assert.deepEqual(extractLyrics(patternFile, { pattern: 1 }).sources.map((s) => [s.track, s.type, s.count]), [[1, 'lyric', 4], [1, 'text', 2]]);
+  assert.deepEqual(extractLyrics(patternFile, { pattern: 1, index: 1 }).lines.map((l) => l.text), ['pattern two', 'text events']);
+  assert.deepEqual(extractLyrics(patternFile, { pattern: 2 }).sources.map((s) => [s.track, s.type, s.count]), [[2, 'lyric', 2]]);
+  assert.deepEqual(extractLyrics(patternFile, { pattern: 99 }).lines, [], 'past the end: the last pattern');
+});
+
+test('format 2: a karaoke mark in the first pattern counts for the words of the others', () => {
+  const file = parseSmf(writeSmf({ format: 2, tracks: [
+    [{ tick: 0, bytes: textMeta(0x01, '@KMIDI KARAOKE FILE') }],
+    [{ tick: 480, bytes: textMeta(0x01, 'plain ') }, { tick: 960, bytes: textMeta(0x01, 'text') }],
+  ] }));
+  assert.deepEqual(patternsWithLyrics(file), [false, true]);
+  assert.equal(extractLyrics(file, { pattern: 1 }).lines[0].text, 'plain text');
+});
+
+test('format 2: the player reads the words of the pattern it plays', () => {
+  for (const [pattern, text] of [[0, undefined], [1, 'pattern two lyric events'], [2, 'pattern three']]) {
+    const song = prepareSong(patternLyricsFile(), { pattern });
+    assert.equal(extractLyrics(song.file, { pattern: song.pattern }).lines[0]?.text, text);
+  }
+  assert.equal(prepareSong(patternLyricsFile(), { pattern: 99 }).pattern, 3);
+});
+
+test('technical .kar file in every output format', () => {
+  const file = parseSmf(karaokeFile());
+  assert.deepEqual(patternsWithLyrics(file), [true], 'format 1 is one song');
+  const r = extractLyrics(file, { pattern: 5 });
+  assert.equal(toLrc(r), '[ti:Technical karaoke file]\n[00:00.50]First line\n[00:01.50]Second line\n[00:03.00]Third line\n[00:04.00]New verse\n[00:05.00]End\n');
+  assert.equal(toLrc(r, { words: true }).split('\n')[2], '[00:01.50]<00:01.50>Sec<00:02.00>ond <00:02.50>line');
+  assert.equal(toSrt(r).split('\n\n')[1], '2\n00:00:01,500 --> 00:00:03,000\nSecond line');
+  assert.equal(toText(r), 'First line\nSecond line\nThird line\n\nNew verse\nEnd\n');
 });

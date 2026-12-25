@@ -475,7 +475,7 @@ function initPlayer(root) {
     if (!song.smf.tracks.some((track) => track.events.some((e) => e.kind === 'meta' && (e.metaType === 0x05 || e.metaType === 0x01)))) return;
     try {
       const core = await import('./lyrics-core.mjs');
-      const found = core.extractLyrics(song.smf);
+      const found = core.extractLyrics(song.file, { pattern: song.pattern });
       if (song !== current || !found.lines.length) return;
       lineAt = core.lineAt;
       lyrics = found.lines;

@@ -6,7 +6,7 @@ export default {
   order: 62,
   title: 'Printable piano roll from MIDI: PDF, PNG or SVG',
   description: 'Turn a MIDI file into piano roll pages you can print or save as PDF, PNG or SVG, with bar numbers and note names. Free, in your browser, with no upload.',
-  updated: '2026-12-24',
+  updated: '2026-12-25',
   card: { rank: 30, name: 'Printable piano roll', summary: 'Lay a MIDI file out as piano roll pages with bar numbers and note names, then print it or save PNG and SVG.' },
   features: ['Pages with rows of bars, like sheet music', 'Print or save as PDF', 'PNG and SVG download', 'Note names, colours per part, black and white', 'Files never leave the device'],
   related: ['/tools/midi-player/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-transposer/', '/tools/midi-note/'],
@@ -33,13 +33,21 @@ export default {
 <div><label for="ppr-orientation">Page</label><select id="ppr-orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></div>
 </div>
 <div class="cv-row">
+<div><label for="ppr-from" id="ppr-from-label">From bar</label><input id="ppr-from" type="number" inputmode="numeric" min="0" step="any"></div>
+<div><label for="ppr-to" id="ppr-to-label">To bar</label><input id="ppr-to" type="number" inputmode="numeric" min="1" step="any"></div>
+</div>
+<div class="cv-row">
 <label class="cv-check"><input id="ppr-names" type="checkbox" checked> Note names</label>
 <label class="cv-check"><input id="ppr-colour" type="checkbox" checked> A colour for each part</label>
 <label class="cv-check"><input id="ppr-drums" type="checkbox"> Drums (channel 10)</label>
 </div>
+<div id="ppr-limit" class="file-notice ppr-limit" role="status" hidden></div>
+<div id="ppr-sheet">
 <div class="ppr-pager"><button type="button" id="ppr-prev">Previous page</button><button type="button" id="ppr-next">Next page</button><span id="ppr-page" aria-live="polite"></span></div>
 <div id="ppr-preview" class="ppr-preview" role="region" aria-label="Page preview" tabindex="0"></div>
 <div class="cv-buttons"><button type="button" id="ppr-print">Print or save as PDF</button><button type="button" id="ppr-png">Download this page as PNG</button><button type="button" id="ppr-svg">Download this page as SVG</button><button type="button" id="ppr-zip">Download all pages (SVG, ZIP)</button></div>
+<p id="ppr-saving" role="status" aria-live="polite"></p>
+</div>
 </div>
 <noscript><p>This tool needs JavaScript, which runs only in your browser.</p></noscript>
 </section>
@@ -60,13 +68,15 @@ export default {
 <figure><table>
 <thead><tr><th>Format</th><th>Best for</th><th>Details</th></tr></thead>
 <tbody>
-<tr><td>PDF, through Print</td><td>Paper, or a tablet on the music stand</td><td>All pages in one file</td></tr>
+<tr><td>PDF, through Print</td><td>Paper, or a tablet on the music stand</td><td>Up to 100 pages in one file</td></tr>
 <tr><td>PNG</td><td>Slides, documents and messages</td><td>One page, 2240 × 1584 pixels in landscape</td></tr>
-<tr><td>SVG</td><td>Editing in a drawing program, or any size of print</td><td>One page, or all pages in a ZIP file</td></tr>
+<tr><td>SVG</td><td>Editing in a drawing program, or any size of print</td><td>One page, or up to 500 pages in a ZIP file</td></tr>
 </tbody></table></figure>
 <h2 id="tips">Tips</h2>
 <ul>
 <li><strong>One hand or one instrument:</strong> save that track as its own file with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>, then open it here.</li>
+<li><strong>Part of a song:</strong> set <strong>From bar</strong> and <strong>To bar</strong>. A file on SMPTE time has no bars, so you choose seconds instead.</li>
+<li><strong>Very long files:</strong> more than 100 pages cannot be printed at once, and more than 500 cannot go in one ZIP. The page says so and suggests a range. Nothing is cut off without a message.</li>
 <li><strong>Another key:</strong> use the <a href="/tools/midi-transposer/">MIDI transposer</a> first.</li>
 <li><strong>Names missing on some notes:</strong> a name is printed only where it fits. Choose fewer bars per row.</li>
 <li><strong>Bars in the wrong place:</strong> the bar lines follow the time signatures in the file, or 4/4 if it has none. The <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> shows what is stored.</li>

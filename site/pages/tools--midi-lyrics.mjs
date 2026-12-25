@@ -13,7 +13,7 @@ export default {
   order: 61,
   title: 'MIDI lyrics extractor: .kar and .mid to LRC or SRT',
   description: 'Get the lyrics out of a MIDI or karaoke (.kar) file as timed LRC, SRT subtitles or plain text. Free, in your browser, with no upload.',
-  updated: '2026-12-24',
+  updated: '2026-12-25',
   card: { rank: 29, name: 'MIDI lyrics extractor', summary: 'Save the words inside a .mid or .kar file as LRC, SRT subtitles or plain text, with their times.' },
   features: ['Reads lyric events and karaoke text events', 'LRC, word-timed LRC, SRT and plain text', 'Text encodings for Western, Cyrillic, Japanese, Chinese and Korean files', 'Files never leave the device'],
   related: ['/tools/midi-player/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-to-musicxml/', '/midi-troubleshooting/'],
@@ -32,6 +32,7 @@ export default {
 <p id="mly-status" role="status" aria-live="polite"></p>
 <p id="mly-error" class="cv-error" role="alert"></p>
 <div id="mly-notice" class="file-notice" role="status" hidden></div>
+<div id="mly-pattern-box" hidden><label for="mly-pattern">This format 2 file holds separate patterns, each with its own words and tempo</label><select id="mly-pattern"></select></div>
 <div id="mly-result" hidden>
 <div class="cv-row">
 <div><label for="mly-format">Save as</label><select id="mly-format"><option value="lrc">LRC, timed lines</option><option value="words">LRC, timed syllables</option><option value="srt">SRT subtitles</option><option value="txt">Plain text, no times</option></select></div>
@@ -75,6 +76,7 @@ export default {
 <ul>
 <li><strong>The file has only notes.</strong> The tool cannot work out words from a melody.</li>
 <li><strong>The words are remarks.</strong> Text events also carry credits and comments. They count as lyrics only if the file is marked as karaoke, the track is named Words or Lyrics, or the lines start with a slash. To read every text event, use the <a href="/tools/midi-file-analyzer/">MIDI file analyzer</a> and choose <em>Text meta events</em>.</li>
+<li><strong>The words are in another pattern.</strong> A format 2 file holds independent patterns with their own words and tempos. Choose one from the pattern list above the lyrics.</li>
 <li><strong>The file is damaged.</strong> A notice lists what could not be read, and the rest is shown.</li>
 </ul>
 <p>Lyrics are usually protected by copyright. Extracting them for your own use does not give you the right to publish them.</p>

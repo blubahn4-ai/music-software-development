@@ -1,7 +1,7 @@
 // Lays a song out as printable piano-roll pages: bars run left to right in rows, like lines of sheet music.
 // layoutSheet returns plain shapes, so one layout serves the preview, SVG, PNG and print. DOM-free; tested in Node.
 import { noteName } from '../lib/smf.mjs';
-import { barStartTicks, formatTime, timeSignatures } from './midi-file-common.mjs';
+import { barSegments, formatTime, timeSignatures } from './midi-file-common.mjs';
 import { DRUM_CHANNEL } from './player-core.mjs';
 
 /** Dark enough to stay readable on white paper, with white note names on top. */
@@ -13,52 +13,117 @@ const ROW_GAP = 26;
 const KEYS = 34;
 const isBlack = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
 
-/** Bars as [{ tick, end, label, beats: [tick] }]. A file on SMPTE time has no bars, so it gets two-second steps. */
-export function sheetBars(song) {
-  const { smf } = song;
+/**
+ * Limits. Past them a sheet or a page is refused with a SheetLimitError that says what to change; notes are never
+ * left out without saying so. A page over MAX_PAGE_NOTES would be a solid block and could freeze a phone.
+ */
+export const MAX_PAGES = 10_000;
+export const MAX_PAGE_NOTES = 20_000;
+export class SheetLimitError extends RangeError {}
+
+/** Seconds in one step of a file on SMPTE time, which has no bars. */
+export const STEP_SECONDS = 2;
+
+/**
+ * Where the bars are, worked out without listing them, so that a very long file costs nothing until it is drawn:
+ * { unit: 'bar' | 'time', total, bar(i) }. bar(i) is { tick, end, label, beats: [tick] }, with i from 0.
+ * A file on SMPTE time gets two-second steps instead of bars.
+ */
+export function barGrid(song) {
+  const { division } = song.smf;
   let last = 1;
-  for (const n of song.notes) if (n.endTick > last) last = n.endTick;
-  if (smf.division.type !== 'ppq') {
-    const fps = smf.division.framesPerSecond === 29 ? 29.97 : smf.division.framesPerSecond;
-    const second = fps * smf.division.ticksPerFrame;
-    return Array.from({ length: Math.ceil(last / (second * 2)) }, (_, i) => ({
-      tick: i * second * 2, end: (i + 1) * second * 2, label: formatTime(i * 2, 0), beats: [i * second * 2 + second],
-    }));
+  // A note of no length still needs the bar that it starts in.
+  for (const n of song.notes) last = Math.max(last, n.endTick, n.startTick + 1);
+  if (division.type !== 'ppq') {
+    const second = (division.framesPerSecond === 29 ? 29.97 : division.framesPerSecond) * division.ticksPerFrame;
+    const step = second * STEP_SECONDS;
+    return {
+      unit: 'time',
+      total: Math.ceil(last / step),
+      bar: (i) => ({ tick: i * step, end: (i + 1) * step, label: formatTime(i * STEP_SECONDS, 0), beats: [i * step + second] }),
+    };
   }
-  const ppq = smf.division.ticksPerQuarter;
-  const signatures = timeSignatures(smf);
-  const at = (tick) => signatures.filter((s) => s.tick <= tick).at(-1) ?? { numerator: 4, denominator: 4 };
-  const starts = barStartTicks(signatures, ppq, last - 1);
-  return starts.map((b, i) => {
-    const { numerator, denominator } = at(b.tick);
-    const beat = (ppq * 4) / denominator;
-    const end = starts[i + 1]?.tick ?? b.tick + numerator * beat;
-    const beats = [];
-    for (let t = b.tick + beat; t < end - 1e-6; t += beat) beats.push(t);
-    return { tick: b.tick, end, label: String(b.bar), beats };
+  let total = 0;
+  const segments = barSegments(timeSignatures(song.smf), division.ticksPerQuarter).filter((s) => s.tick < last).map((s, i, all) => {
+    const beat = (division.ticksPerQuarter * 4) / s.denominator;
+    const length = beat * s.numerator;
+    const until = all[i + 1]?.tick ?? Infinity; // a change in the middle of a bar cuts it short
+    const segment = { tick: s.tick, beat, length, until, first: total };
+    total += Math.ceil((Math.min(until, last) - s.tick) / length - 1e-9);
+    return segment;
   });
+  const bar = (i) => {
+    let lo = 0;
+    let hi = segments.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (segments[mid].first <= i) lo = mid;
+      else hi = mid - 1;
+    }
+    const { tick: start, beat, length, until, first } = segments[lo];
+    const tick = start + (i - first) * length;
+    const end = Math.min(until, start + (i - first + 1) * length);
+    const beats = [];
+    for (let k = 1; tick + k * beat < end - beat * 1e-6; k++) beats.push(tick + k * beat);
+    return { tick, end, label: String(i + 1), beats };
+  };
+  return { unit: 'bar', total, bar };
+}
+
+/** The bars from index `from` up to (not including) `to`, as a list. */
+export const sheetBars = (song, grid = barGrid(song), from = 0, to = grid.total) => Array.from({ length: to - from }, (_, i) => grid.bar(from + i));
+
+/** The notes that sound or start in [from, to) ticks. Notes are sorted by start; `ends[i]` is the latest end of notes 0 to i. */
+function notesBetween(notes, ends, from, to) {
+  const search = (test) => {
+    let lo = 0;
+    let hi = notes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (test(mid)) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  return notes.slice(search((i) => ends[i] >= from), search((i) => notes[i].startTick >= to)).filter((n) => n.endTick > from || n.startTick >= from);
 }
 
 /**
  * Pages of shapes: { width, height, pages: [{ shapes, bars: [first, last] }] }. A shape is a filled rectangle
- * { x, y, w, h, fill } or text { x, y, text, size, fill, anchor }.
+ * { x, y, w, h, fill } or text { x, y, text, size, fill, anchor }. `shapes` is worked out each time it is read, so a
+ * long sheet takes little memory. `from` and `to` choose bars, counted from 1. `notes` is the number of notes drawn,
+ * `drums` the drum notes in those bars that are not. Throws SheetLimitError for more than MAX_PAGES pages; reading
+ * `shapes` throws it for a page with more than MAX_PAGE_NOTES notes.
  */
-export function layoutSheet(song, { barsPerRow = 4, rowsPerPage = 3, orientation = 'landscape', names = true, colour = true, drums = false, title = '' } = {}) {
+export function layoutSheet(song, { barsPerRow = 4, rowsPerPage = 3, orientation = 'landscape', names = true, colour = true, drums = false, title = '', grid = barGrid(song), from = 1, to = grid.total } = {}) {
   const [width, height] = PAGE_SIZES[orientation];
-  const bars = sheetBars(song);
-  const notes = song.notes.filter((n) => drums || n.channel !== DRUM_CHANNEL);
-  const rows = [];
-  for (let i = 0; i < bars.length; i += barsPerRow) rows.push(bars.slice(i, i + barsPerRow));
+  const first = Math.max(0, Math.min(grid.total, from) - 1);
+  const end = Math.max(first + 1, Math.min(grid.total, to));
+  const perPage = barsPerRow * rowsPerPage;
+  const pageCount = Math.ceil((end - first) / perPage);
+  if (pageCount > MAX_PAGES) throw new SheetLimitError(`This would be ${pageCount.toLocaleString('en')} pages. At most ${MAX_PAGES.toLocaleString('en')} can be laid out at once.`);
+  const startTick = grid.bar(first).tick;
+  const endTick = grid.bar(end - 1).end;
+  const within = song.notes.filter((n) => n.startTick < endTick && (n.endTick > startTick || n.startTick >= startTick));
+  const notes = drums ? within : within.filter((n) => n.channel !== DRUM_CHANNEL);
+  const ends = new Float64Array(notes.length);
+  let latest = 0;
+  notes.forEach((n, i) => { ends[i] = latest = Math.max(latest, n.endTick); });
   const x0 = MARGIN + KEYS;
   const usable = width - MARGIN - x0;
   const rowHeight = (height - MARGIN * 2 - HEADER - ROW_GAP * rowsPerPage) / rowsPerPage;
-  const pages = [];
-  for (let p = 0; p < rows.length; p += rowsPerPage) {
-    const group = rows.slice(p, p + rowsPerPage);
+  const pageShapes = (index) => {
+    const at = first + index * perPage;
+    const bars = sheetBars(song, grid, at, Math.min(end, at + perPage));
+    const group = [];
+    for (let i = 0; i < bars.length; i += barsPerRow) group.push(bars.slice(i, i + barsPerRow));
+    const rowNotes = group.map((row) => notesBetween(notes, ends, row[0].tick, row.at(-1).end));
+    const drawn = rowNotes.reduce((sum, list) => sum + list.length, 0);
+    if (drawn > MAX_PAGE_NOTES) throw new SheetLimitError(`Page ${index + 1} would hold ${drawn.toLocaleString('en')} notes. At most ${MAX_PAGE_NOTES.toLocaleString('en')} fit on one page.`);
     const shapes = [{ x: 0, y: 0, w: width, h: height, fill: '#ffffff' }];
     const text = (x, y, value, size, fill = '#222222', anchor = 'start') => shapes.push({ x, y, text: value, size, fill, anchor });
     text(MARGIN, MARGIN + 14, title, 16);
-    text(width - MARGIN, MARGIN + 14, `Page ${pages.length + 1} of ${Math.ceil(rows.length / rowsPerPage)}`, 12, '#555555', 'end');
+    text(width - MARGIN, MARGIN + 14, `Page ${index + 1} of ${pageCount}`, 12, '#555555', 'end');
     group.forEach((row, r) => {
       const top = MARGIN + HEADER + ROW_GAP + r * (rowHeight + ROW_GAP);
       const from = row[0].tick;
@@ -67,7 +132,7 @@ export function layoutSheet(song, { barsPerRow = 4, rowsPerPage = 3, orientation
       const span = (to - from) + (barsPerRow - row.length) * (row.at(-1).end - row.at(-1).tick);
       const x = (tick) => x0 + ((tick - from) / span) * usable;
       const right = x(to);
-      const inside = notes.filter((n) => n.startTick < to && (n.endTick > from || n.startTick >= from));
+      const inside = rowNotes[r];
       const { low, high } = rowRange(inside);
       const h = rowHeight / (high - low + 1);
       const y = (pitch) => top + (high - pitch) * h;
@@ -103,9 +168,13 @@ export function layoutSheet(song, { barsPerRow = 4, rowsPerPage = 3, orientation
         if (names && n.channel !== DRUM_CHANNEL && n.startTick >= from && size >= 5.5 && w >= label.length * size * 0.62 + 2) text(left + 2, y(n.pitch) + h * 0.5 + size * 0.36, label, size, '#ffffff');
       }
     });
-    pages.push({ shapes, bars: [group[0][0].label, group.at(-1).at(-1).label] });
-  }
-  return { width, height, pages, notes: notes.length };
+    return shapes;
+  };
+  const pages = Array.from({ length: pageCount }, (_, index) => ({
+    get shapes() { return pageShapes(index); },
+    bars: [grid.bar(first + index * perPage).label, grid.bar(Math.min(end, first + (index + 1) * perPage) - 1).label],
+  }));
+  return { width, height, pages, notes: notes.length, drums: within.length - notes.length, bars: [first + 1, end] };
 }
 
 /** Pitches to draw in one row: what is used plus a semitone each side, and at least an octave and a half. */

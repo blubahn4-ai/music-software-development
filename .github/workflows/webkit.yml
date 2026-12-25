@@ -1,4 +1,4 @@
-# Read-only WebKit (Safari engine) checks, on GitHub-hosted runners within the included free minutes.
+# Read-only WebKit (Safari engine) checks, with a second run in Chromium on pull requests, on GitHub-hosted runners within the included free minutes.
 # Pull requests and pushes to main: the local build, served with its own CSP.
 # After each successful release, or on demand: production (GET requests and synthetic usage beacons only).
 # The checks are in scripts/browser-check.mjs; results appear in the run summary.
@@ -58,6 +58,14 @@ jobs:
         run: |
           npm run build
           node scripts/browser-check.mjs dist
+      # The runner's own Chrome, so nothing more is installed. Pull requests only: it finds problems before a merge.
+      - name: Check the local build in Chromium
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BROWSER: chromium
+          BROWSER_PATH: /usr/bin/google-chrome
+          SCREENSHOT_DIR: browser-check-screenshots
+        run: node scripts/browser-check.mjs dist
       - name: Check production in WebKit
         if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.target == 'production')
         env:

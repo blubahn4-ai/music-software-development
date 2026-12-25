@@ -12,13 +12,15 @@ export const ENCODINGS = [
 const decode = (event, encoding) => (encoding === 'auto' ? decodeText(event.data) : new TextDecoder(encoding).decode(event.data));
 const isMeta = (e, type) => e.kind === 'meta' && e.metaType === type;
 
+/** Whether the file says that it is a karaoke file (an @K text event in any track). */
+const isKaraoke = (smf) => smf.tracks.some((t) => t.events.some((e) => isMeta(e, 0x01) && /^@K/.test(e.text)));
+
 /**
  * Every set of words in the file, best first: [{ track, type: 'lyric' | 'text', name, count }]. Lyric events (FF 05)
  * are always words. Text events (FF 01) are also used for remarks, so they count only when they look sung: the file
  * is marked as karaoke, the track is called Words or Lyrics, or the events start lines with / or \.
  */
-export function lyricSources(smf) {
-  const karaoke = smf.tracks.some((t) => t.events.some((e) => isMeta(e, 0x01) && /^@K/.test(e.text)));
+export function lyricSources(smf, karaoke = isKaraoke(smf)) {
   const out = [];
   smf.tracks.forEach((t, track) => {
     const name = t.events.find((e) => isMeta(e, 0x03))?.text?.trim() ?? '';
@@ -135,12 +137,31 @@ function guessLines(words) {
   return out;
 }
 
-/** Everything the page needs. Returns { sources, titles, lines, guessed }; `lines` is empty when there are no words. */
+/** The tracks of a format 2 file are separate patterns, each with its own words and tempo; other files are one song. */
+export const patternCount = (file) => (file.format === 2 ? file.tracks.length : 1);
+
+/** For each pattern, whether it holds words. A karaoke mark in any track counts for the whole file. */
+export function patternsWithLyrics(file) {
+  const karaoke = isKaraoke(file);
+  return Array.from({ length: patternCount(file) }, (_, i) => lyricSources(patternCount(file) > 1 ? singlePattern(file, i) : file, karaoke).length > 0);
+}
+
+/**
+ * Everything the page needs, for one `pattern` (0-based) of a format 2 file or for the whole of any other file.
+ * Returns { sources, titles, lines, guessed }; `lines` is empty when there are no words. `track` in a source is the
+ * track of the file, also when a pattern was chosen.
+ */
 export function extractLyrics(file, { index = 0, encoding = 'auto', pattern = 0 } = {}) {
-  const smf = file.format === 2 && file.tracks.length > 1 ? singlePattern(file, pattern) : file;
-  const sources = lyricSources(smf);
+  const patterns = patternCount(file);
+  const chosen = patterns > 1 ? Math.max(0, Math.min(pattern, patterns - 1)) : 0;
+  const smf = patterns > 1 ? singlePattern(file, chosen) : file;
+  const sources = lyricSources(smf, isKaraoke(file));
   const source = sources[index];
-  return { sources, titles: karaokeTitles(smf, encoding), ...(source ? buildLines(smf, source, { encoding }) : { lines: [], guessed: false }) };
+  return {
+    sources: sources.map((s) => ({ ...s, track: s.track + chosen })),
+    titles: karaokeTitles(smf, encoding),
+    ...(source ? buildLines(smf, source, { encoding }) : { lines: [], guessed: false }),
+  };
 }
 
 // ---------------------------------------------------------------- output formats

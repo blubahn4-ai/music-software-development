@@ -4,12 +4,18 @@
 .ppr-preview:focus-visible { outline: 3px solid white; outline-offset: 3px; }
 .ppr-pager { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
 .ppr-pager button { margin: 0; }
+#ppr-options .cv-row + .cv-row, #ppr-sheet .cv-buttons { margin-top: .75rem; }
+#ppr-options input[type="number"] { width: 8rem; max-width: 100%; }
+.ppr-limit { color: #ffe9b5; }
+#ppr-saving:empty { display: none; }
 #ppr-paper { display: none; }
 @media (max-width: 650px) {
   /* A whole page is too small to read on a phone, so the preview scrolls sideways. */
   .ppr-preview svg { width: 760px; }
   #ppr-options .cv-row:has(select) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   #ppr-options .cv-row > div:nth-child(3) { grid-column: 1 / -1; }
+  #ppr-options .cv-row:has(input[type="number"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  #ppr-options input[type="number"] { width: 100%; }
   #ppr-options .cv-row:has(.cv-check) { gap: 0 1rem; }
 }
 @page { margin: 8mm; }

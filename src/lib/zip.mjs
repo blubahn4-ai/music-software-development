@@ -70,8 +70,10 @@ export function crc32(bytes) {
  * A ZIP archive with stored (uncompressed) entries. `files` is [[name, string | Uint8Array]].
  * MIDI and MusicXML compress little enough that storing keeps this small and dependency-free.
  * The date is fixed (2026-12-04) so the same input always gives the same bytes.
+ * Throws RangeError past the limits of the format (65,534 files, 4 GB), where the archive would be unreadable.
  */
 export function writeStoredZip(files) {
+  if (files.length > 0xfffe) throw new RangeError(`A ZIP file can hold at most 65,534 files; this one would need ${files.length.toLocaleString('en')}.`);
   const enc = new TextEncoder();
   const local = [];
   const central = [];
@@ -87,6 +89,7 @@ export function writeStoredZip(files) {
     central.push([0x50, 0x4b, 0x01, 0x02, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nameBytes]);
     local.push(Uint8Array.from(header), data);
     offset += header.length + data.length;
+    if (offset > 0xf0000000) throw new RangeError('The files are too large for one ZIP file.');
   }
   const dir = Uint8Array.from(central.flat());
   const end = Uint8Array.from([0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length), ...u32(dir.length), ...u32(offset), ...u16(0)]);

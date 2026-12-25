@@ -26,11 +26,13 @@ export function pitchRange(notes, margin = 2, minRows = 24) {
  * Parses bytes and prepares everything the player needs. Damaged files are read as far as possible (`damage` says
  * what was wrong); SmfError is thrown only when nothing is readable. The tracks of a format 2 file are independent
  * patterns that must not sound together, so one is prepared at a time: `pattern` (0-based) of `patternCount`.
+ * `file` is the whole parsed file and `smf` the part that was prepared.
  */
 export function prepareSong(bytes, { pattern = 0 } = {}) {
   const file = parseSmf(bytes, { recover: true });
   const patternCount = file.format === 2 ? file.tracks.length : 1;
-  const smf = patternCount > 1 ? singlePattern(file, Math.min(pattern, patternCount - 1)) : file;
+  const chosen = Math.max(0, Math.min(pattern, patternCount - 1));
+  const smf = patternCount > 1 ? singlePattern(file, chosen) : file;
   const map = tempoMap(smf);
   const notes = extractNotes(smf, map);
   const { pedalled } = applyPlayback(smf, notes, map);
@@ -62,7 +64,9 @@ export function prepareSong(bytes, { pattern = 0 } = {}) {
       ? barStartTicks(timeSignatures(smf), smf.division.ticksPerQuarter, lastTick).map((b) => ({ bar: b.bar, time: map.ticksToSeconds(b.tick) }))
       : [];
   return {
+    file,
     smf,
+    pattern: chosen,
     damage: file.damage,
     patternCount,
     notes,

@@ -16,8 +16,8 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
 | `/tools/midi-stuck-note-fixer/` | Repairs missing Note Offs, repeated Note Ons, held sustain and zero-length notes, and rebuilds damaged or cut-off files from the events that can be read |
-| `/tools/midi-lyrics/` | Lyrics of a .mid or .kar file as LRC (lines or syllables), SRT or plain text, with a choice of text encoding |
-| `/tools/printable-piano-roll/` | Lays a MIDI file out as piano-roll pages (bars per row, rows per page, note names, drums) to print or save as PDF, PNG, SVG or a ZIP of pages |
+| `/tools/midi-lyrics/` | Lyrics of a .mid or .kar file as LRC (lines or syllables), SRT or plain text, with a choice of text encoding and, for a format 2 file, of the pattern |
+| `/tools/printable-piano-roll/` | Lays a MIDI file out as piano-roll pages (bars per row, rows per page, note names, drums) to print or save as PDF, PNG, SVG or a ZIP of pages; a bar range; exports over the limits (100 printed pages, 500 in a ZIP) are refused with advice, never cut short |
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
 | `/tools/midi-tempo-changer/` | Scales tempo by percent, sets one BPM, or flattens tempo changes while keeping every note's time |
 | `/tools/midi-track-splitter/` | One .mid per track or channel, each keeping the tempo map, or one per pattern of a format 2 file; individual downloads or a ZIP |
@@ -51,6 +51,7 @@ Code shown in the guides comes from `src/examples/` (copied in at build time fro
 - The build removes whole-line comments from browser modules and CSS (`stripModuleComments`, `stripCss` in `build.mjs`). Modules that a page links to for reading, such as `lib/smf.mjs` and `examples/`, are published unchanged.
 - `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import (the player's is `player-core.mjs`).
 - `site/lyrics-samples.mjs`: two technical fixtures for the lyrics features (one repeated note and self-describing text).
+- `scripts/fixtures.mjs`: original technical files (karaoke, format 2 lyrics, very long, very dense) for the tests and `scripts/browser-check.mjs`; not published.
 - `site/demo-songs.mjs`: the player's demo songs, public-domain pieces arranged note by note in code.
 - Page scripts get `<link rel="modulepreload">` for every module they import, computed at build time (`moduleDependencies` in `build.mjs`).
 

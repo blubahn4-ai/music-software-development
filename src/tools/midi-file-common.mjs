@@ -105,7 +105,8 @@ export function timeSignatures(smf) {
   return out;
 }
 
-function barSegments(signatures, ticksPerQuarter) {
+/** Stretches of bars with one time signature: [{ tick, bar, numerator, denominator }], the first at tick 0. */
+export function barSegments(signatures, ticksPerQuarter) {
   const segments = [{ tick: 0, bar: 1, numerator: 4, denominator: 4 }];
   for (const s of signatures) {
     const last = segments[segments.length - 1];
