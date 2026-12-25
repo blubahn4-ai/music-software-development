@@ -184,6 +184,11 @@ for (const [label, profile] of profiles) {
   const parts = await demo.$$eval('#mp-channels li strong', (els) => els.map((e) => e.textContent));
   ok(`${label} player demo: two hands as separate parts`, parts.join('|') === 'Right hand|Left hand', parts.join('|'));
   ok(`${label} player demo: opens in the falling-notes view`, (await demo.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /^Falling notes of 181 notes/.test(await demo.getAttribute('#mp-roll', 'aria-label')), await demo.getAttribute('#mp-roll', 'aria-label'));
+  // A demo starts on the click that chose it. Everything below is measured from a stopped player at 0:00.
+  const playing = await demo.waitForFunction(() => document.getElementById('mp-play').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 }).then(() => true, () => false);
+  if (playing || (await demo.evaluate(() => new AudioContext().resume().then(() => true, () => false)))) ok(`${label} player demo: one click plays it`, playing, await demo.textContent('#mp-status'));
+  else record('SKIP', `${label} player demo: one click plays it`, 'this environment cannot start audio');
+  await demo.click('#mp-stop');
   const painted = () => demo.evaluate(() => {
     const c = document.getElementById('mp-roll');
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -237,12 +242,63 @@ for (const [label, profile] of profiles) {
   ok(`${label} player: no sideways scrolling with a song loaded`, overflow <= 0, `${overflow}px`);
   const small = await demo.$$eval('#mp button, #mp input[type="range"], #mp select, #mp summary', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent.trim()).slice(0, 5));
   ok(`${label} player: controls at least 44 px high`, !small.length, small.join(', '));
+  await demo.click('#mp-stop');
+  await demo.focus('#mp-seek');
+  await demo.keyboard.press('ArrowRight');
+  await demo.keyboard.press('ArrowRight');
+  await demo.waitForTimeout(100);
+  ok(`${label} player: arrow keys move the position slider by 1 s`, Math.abs(secs(await demo.textContent('#mp-time')) - 2) < 0.11, await demo.textContent('#mp-time'));
+  const words = await open('/tools/midi-player/?example=lyrics-karaoke-sample.mid');
+  await words.waitForSelector('#mp-lyrics:not([hidden])');
+  await words.focus('#mp-seek');
+  for (let i = 0; i < 4; i++) await words.keyboard.press('ArrowRight');
+  await words.waitForTimeout(100);
+  const sung = await words.$eval('#mp-lyrics', (el) => [...el.querySelectorAll('#mp-lyric-sung, #mp-lyric-rest, #mp-lyric-next')].map((n) => n.textContent).join('|'));
+  ok(`${label} player lyrics: words sung so far, the rest and the next line`, sung === 'Each sylla|ble has a time|The slash starts a line', sung);
+  ok(`${label} player lyrics: no page errors`, !words.errors.length, words.errors.join(' | '));
+  await words.close();
   const deep = await open('/tools/midi-player/?example=demo-fur-elise.mid&view=falling');
   await deep.waitForSelector('#mp-ui:not([hidden])');
   ok(`${label} player deep link: demo in the falling-notes view`, (await deep.getAttribute('#mp-view-falling', 'aria-pressed')) === 'true' && /sustain pedal holds 30 notes/.test(await deep.textContent('#mp-info')), await deep.textContent('#mp-info'));
   ok(`${label} player demo flows: no page errors`, !demo.errors.length && !deep.errors.length, [...demo.errors, ...deep.errors].join(' | '));
   await deep.close();
   await demo.close();
+
+  // New tools: results, downloads and the hand-off from the player.
+  const lyricsPage = await open('/tools/midi-lyrics/');
+  await lyricsPage.click('button[data-sample="/downloads/lyrics-karaoke-sample.mid"]');
+  await lyricsPage.waitForSelector('#mly-result:not([hidden])');
+  await lyricsPage.selectOption('#mly-format', 'srt');
+  const [srt] = await Promise.all([lyricsPage.waitForEvent('download'), lyricsPage.click('#mly-download')]);
+  const srtText = readFileSync(await srt.path(), 'utf8');
+  ok(`${label} lyrics: SRT download`, srt.suggestedFilename() === 'lyrics-karaoke-sample.srt' && srtText.startsWith('1\n00:00:00,500 --> 00:00:03,000\nThis line starts a verse\n'), srtText.slice(0, 80));
+  ok(`${label} lyrics: no page errors`, !lyricsPage.errors.length, lyricsPage.errors.join(' | '));
+  await lyricsPage.close();
+
+  const paper = await open('/tools/printable-piano-roll/');
+  await paper.click('#ppr-sample');
+  await paper.waitForSelector('#ppr-preview svg');
+  await paper.selectOption('#ppr-bars', '2');
+  await paper.selectOption('#ppr-rows', '1');
+  ok(`${label} printable roll: 12 bars at 2 a row and 1 row a page make 6 pages`, /181 notes on 6 pages/.test(await paper.textContent('#ppr-status')), await paper.textContent('#ppr-status'));
+  await paper.click('#ppr-next');
+  const [png] = await Promise.all([paper.waitForEvent('download'), paper.click('#ppr-png')]);
+  const pngBytes = readFileSync(await png.path());
+  ok(`${label} printable roll: PNG of page 2`, png.suggestedFilename() === 'demo-bach-prelude-in-c-page-02.png' && pngBytes.readUInt32BE(16) === 2240 && pngBytes.readUInt32BE(20) === 1584, `${png.suggestedFilename()} ${pngBytes.readUInt32BE(16)}x${pngBytes.readUInt32BE(20)}`);
+  const printed = await paper.evaluate(() => { window.print = () => {}; document.getElementById('ppr-print').click(); return document.querySelectorAll('#ppr-paper svg').length; });
+  ok(`${label} printable roll: every page goes to the printer`, printed === 6, printed);
+  ok(`${label} printable roll: no page errors or overflow`, !paper.errors.length && (await paper.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, paper.errors.join(' | '));
+  await paper.close();
+
+  const osc = await open('/web-audio-synthesizer/');
+  await osc.selectOption('#osc-type', 'square');
+  await osc.$eval('#osc-frequency', (el) => { el.value = '220'; el.dispatchEvent(new Event('input')); });
+  ok(`${label} oscillator: the code follows the controls`, /osc\.type = 'square';[^]*frequency\.value = 220;/.test(await osc.textContent('#osc-code')));
+  await osc.click('#osc-play');
+  await osc.waitForTimeout(300);
+  await osc.click('#osc-play');
+  ok(`${label} oscillator: starts and stops without errors`, !osc.errors.length && /Start/.test(await osc.textContent('#osc-play')), osc.errors.join(' | '));
+  await osc.close();
 
   const midiGuide = await open('/midi-files/');
   await midiGuide.click('main a[href="/tools/midi-player/?example=middle-c-one-beat.mid"]');
@@ -253,6 +309,12 @@ for (const [label, profile] of profiles) {
   const analyzer = await open('/tools/midi-file-analyzer/');
   await analyzer.click('#mfa-sample');
   await analyzer.waitForSelector('#mfa-results:not([hidden])');
+  const [notesCsv] = await Promise.all([analyzer.waitForEvent('download'), analyzer.click('#mfa-notes-csv')]);
+  const csvRows = readFileSync(await notesCsv.path(), 'utf8').trim().split('\r\n');
+  ok(`${label} analyzer: notes CSV has one row per note`, notesCsv.suggestedFilename() === 'sample-song-notes.csv' && csvRows.length === 72, `${csvRows.length} rows`);
+  await analyzer.click('#mfa-copy');
+  await analyzer.waitForFunction(() => document.getElementById('mfa-copied').textContent);
+  ok(`${label} analyzer: copy the summary`, /copied|selected/.test(await analyzer.textContent('#mfa-copied')), await analyzer.textContent('#mfa-copied'));
   await analyzer.click('#mfa-results a.handoff-play');
   await analyzer.waitForSelector('#mp-ui:not([hidden])');
   ok(`${label} analyzer: hands the analyzed sample to the player`, /sample-song\.mid/.test(await analyzer.textContent('#mp-status')));

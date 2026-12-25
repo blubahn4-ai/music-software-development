@@ -57,6 +57,8 @@
 .mp-toggle { background: transparent; color: var(--accent); border: 1px solid var(--accent); min-width: 4.5rem; }
 .mp-toggle[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 @media (max-width: 650px) {
+  .mp-demo-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .mp-demo-list button { padding-inline: .5rem; }
   #mp-roll { height: 280px; }
   .mp-stage.is-falling #mp-roll { height: 340px; }
 }
@@ -100,6 +102,15 @@
 .mp-keys dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: .4rem 0; }
 .mp-keys dt, .mp-keys dd { margin: 0; }
 .mp-keys kbd { font: inherit; font-size: .92rem; background: var(--paper); border: 1px solid var(--line); border-radius: .3rem; padding: .05rem .4rem; white-space: nowrap; }
+/* Words of a karaoke file. */
+.mp-lyrics { margin: .5rem 0 0; min-height: 4.6em; text-align: center; overflow-wrap: anywhere; }
+.mp-lyrics span { display: block; }
+.mp-lyric-line { font-size: 1.25rem; font-weight: 700; color: var(--ink); white-space: pre-wrap; }
+.mp-lyric-line span { display: inline; }
+#mp-lyric-sung { color: #ffd166; }
+#mp-lyric-next { color: var(--muted); }
+/* A touch screen cannot drag a file in, so the hint is left out there. */
+@media (hover: none) { .mp-drag-hint { display: none; } }
 /* Full screen: the stage (transport, position and canvas) fills the screen; the canvas takes the remaining height. */
 .mp-stage.is-full { display: flex; flex-direction: column; gap: .4rem; background: var(--paper); padding: .6rem; box-sizing: border-box; width: 100%; height: 100%; }
 .mp-stage.is-full .mp-roll-wrap { flex: 1 1 auto; min-height: 0; }

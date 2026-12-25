@@ -389,6 +389,10 @@ function initPlayer(root) {
   let panning = false;
   let mode = 'roll';
   const fallingCache = {};
+  let lyrics = null; // lines of a karaoke file (lyrics-core.mjs), or null
+  let shownLyric = null;
+  let lineAt = null;
+  let wakeLock = null;
   const muted = new Set();
   const soloed = new Set();
   const partVolumes = new Map();
@@ -426,6 +430,7 @@ function initPlayer(root) {
   function draw() {
     if (!cssWidth) return;
     const t = songTime();
+    if (lyrics) drawLyrics(t);
     const range = song ? loopRange(markA, markB, song.duration) : null;
     const loopMark = range ? { ...range, on: loopToggle.checked } : markA !== null ? { start: markA, end: markA, on: false } : null;
     if (mode === 'falling') {
@@ -444,6 +449,40 @@ function initPlayer(root) {
         seek.value = String(Math.min(t, song.duration));
         seek.setAttribute('aria-valuetext', formatTime(Math.min(t, song.duration), 1));
       }
+    }
+  }
+
+  /** The line being sung with the words sung so far marked, and the next line under it. */
+  function drawLyrics(t) {
+    const i = lineAt(lyrics, t);
+    const line = lyrics[i];
+    const sung = line ? line.words.filter((w) => w.time <= t + 1e-6).length : 0;
+    const key = `${i}:${sung}`;
+    if (key === shownLyric) return;
+    shownLyric = key;
+    const part = (from, to) => (line ? line.words.slice(from, to).map((w) => w.text).join('') : '');
+    $('mp-lyric-sung').textContent = part(0, sung);
+    $('mp-lyric-rest').textContent = part(sung);
+    $('mp-lyric-next').textContent = lyrics[i + 1]?.text ?? '';
+  }
+
+  /** Shows the words of a karaoke file under the piano roll. The code for them is fetched only when a file has text. */
+  async function loadLyrics() {
+    const current = song;
+    lyrics = null;
+    shownLyric = null;
+    $('mp-lyrics').hidden = true;
+    if (!song.smf.tracks.some((track) => track.events.some((e) => e.kind === 'meta' && (e.metaType === 0x05 || e.metaType === 0x01)))) return;
+    try {
+      const core = await import('./lyrics-core.mjs');
+      const found = core.extractLyrics(song.smf);
+      if (song !== current || !found.lines.length) return;
+      lineAt = core.lineAt;
+      lyrics = found.lines;
+      $('mp-lyrics').hidden = false;
+      redraw();
+    } catch {
+      // The song still plays without its words.
     }
   }
 
@@ -498,21 +537,46 @@ function initPlayer(root) {
     schedule();
   }
 
+  /** Creates and wakes the audio output. Call it directly in a click or key handler: Safari allows sound only there. */
+  function unlockAudio() {
+    if (!audio) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      audio = new Context({ latencyHint: 'interactive' });
+      synth = new PreviewSynth(audio);
+      synth.setVolume(Number(volume.value) / 100);
+      // A phone call, another app or a locked screen can stop the output. Pause instead of leaving a frozen playhead.
+      audio.addEventListener('statechange', () => {
+        if (!playing || audio.state === 'running') return;
+        pause();
+        status.textContent = `Playback was interrupted at ${formatTime(position, 1)}. Press Play to go on.`;
+      });
+    }
+    // iOS treats web audio as a sound effect that the silent switch mutes, unless the page says that it plays music.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
+    return audio.resume();
+  }
+
+  /** Keeps a phone screen on while a song plays, where the browser allows it. */
+  async function holdScreen() {
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (playing && !wakeLock) wakeLock = lock; else lock?.release();
+    } catch {
+      // Refused, for example in battery saver mode.
+    }
+  }
+
   async function play() {
     if (!song || playing) return;
+    const wanted = song;
     try {
-      if (!audio) {
-        const Context = window.AudioContext || window.webkitAudioContext;
-        audio = new Context({ latencyHint: 'interactive' });
-        synth = new PreviewSynth(audio);
-        synth.setVolume(Number(volume.value) / 100);
-      }
-      await audio.resume();
+      await unlockAudio();
     } catch {
-      status.textContent = 'Audio playback is not available in this browser.';
+      status.textContent = 'Sound could not start. Press Play again; if that does not help, try another browser.';
       track('midi-player', 'error', source);
       return;
     }
+    if (playing || song !== wanted) return; // pressed twice, or another file opened, while the sound was starting
     if (position >= song.duration) position = 0;
     const range = activeLoop();
     if (range && (position < range.start || position >= range.end)) position = range.start;
@@ -523,6 +587,7 @@ function initPlayer(root) {
     playButton.textContent = 'Pause';
     playButton.setAttribute('aria-pressed', 'true');
     status.textContent = `Playing from ${formatTime(position, 1)}.`;
+    holdScreen();
     if (!counted) { counted = true; track('midi-player', 'play', source); }
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(loop);
@@ -532,6 +597,8 @@ function initPlayer(root) {
     if (playing) position = Math.min(songTime(), song.duration);
     playing = false;
     clearInterval(timer);
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
     synth?.stopRun();
     playButton.textContent = 'Play';
     playButton.setAttribute('aria-pressed', 'false');
@@ -737,6 +804,7 @@ function initPlayer(root) {
       (song.pedalled ? `. The sustain pedal holds ${song.pedalled} note${song.pedalled === 1 ? '' : 's'}.` : '.');
     describeCanvas();
     buildMixer();
+    loadLyrics();
     resize();
     status.textContent = `Loaded ${name}${readMs > 400 ? ` in ${(readMs / 1000).toFixed(1)} s` : ''}. ` +
       (song.notes.length ? 'Press Play or the space bar.' : 'It has no notes to play; the analyzer shows what it does contain.');
@@ -851,11 +919,15 @@ function initPlayer(root) {
     b.addEventListener('click', async () => {
       const name = exampleName(b.dataset.demo);
       if (!name) return;
+      // Now, inside the click: after the download Safari would no longer count this as the visitor's action.
+      try { unlockAudio().catch(() => {}); } catch { /* play() reports it */ }
       await loadSiteFile(name, 'demo');
       if (song && fileName === name) {
         if (b.dataset.view) setMode(b.dataset.view);
         stage.scrollIntoView?.({ block: 'nearest' });
         playButton.focus({ preventScroll: true });
+        await play();
+        if (playing) status.textContent = `Loaded ${name} and playing. Press Pause or the space bar to pause.`;
       }
     });
   }
@@ -917,7 +989,14 @@ function initPlayer(root) {
   $('mp-back').addEventListener('click', () => seekTo(songTime() - 5));
   $('mp-forward').addEventListener('click', () => seekTo(songTime() + 5));
   seek.addEventListener('pointerdown', () => (seeking = true));
-  seek.addEventListener('pointerup', () => (seeking = false));
+  for (const type of ['pointerup', 'pointercancel']) seek.addEventListener(type, () => (seeking = false));
+  // The slider moves in tenths of a second, which is right for dragging but far too small a step for the arrow keys.
+  seek.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (!step || !song || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    seekTo(songTime() + step);
+  });
   seek.addEventListener('input', () => {
     seek.setAttribute('aria-valuetext', formatTime(Number(seek.value), 1));
     seekTo(Number(seek.value));

@@ -1,5 +1,5 @@
 import { parseSmf } from '../../src/lib/smf.mjs';
-import { toJson } from '../../src/tools/midi-file-analyzer.mjs';
+import { notesToCsv, toJson } from '../../src/tools/midi-file-analyzer.mjs';
 import downloads from '../downloads.mjs';
 
 // The JSON example below is produced at build time by the same parser, from the 42-byte test file.
@@ -22,7 +22,7 @@ export default {
   order: 52,
   title: 'MIDI File Analyzer Online | Tracks, Notes & Events',
   description:
-    'Analyze a MIDI file online: inspect tracks, notes, channels, tempo changes and raw events; export JSON or CSV. Free, private, and no upload.',
+    'Open a .mid file to see its tracks, instruments, tempo, key and every event with byte offsets. Save the notes as CSV or the full parse as JSON. No upload.',
   updated: '2026-12-24',
   card: {
     rank: 2,
@@ -33,7 +33,7 @@ export default {
   scripts: ['/assets/tools/midi-file-analyzer-ui.mjs'],
   styles: ['/assets/tools/midi-file-analyzer.css'],
   content: `<h1>Online MIDI file analyzer</h1>
-<p>Open a .mid or .midi file to inspect its format, tracks, channels, notes, tempo map and searchable event list with byte offsets. Export the full parse as JSON or events as CSV. This free MIDI parser runs on your device; it never uploads your file.</p>
+<p>Open a .mid or .midi file to inspect its format, tracks, channels, notes, tempo map and searchable event list with byte offsets. Save the notes or the events as CSV, or the full parse as JSON. This free MIDI parser runs on your device; it never uploads your file.</p>
 <section class="tool mfa" id="mfa" aria-label="MIDI file analyzer">
 <div class="dropzone" id="mfa-drop">
 <label for="mfa-file">Choose a MIDI file (.mid, .midi, .kar or .rmi)</label>
@@ -54,6 +54,8 @@ export default {
 <div id="mfa-results" hidden>
 <h2 id="mfa-summary-heading">Summary</h2>
 <dl id="mfa-summary" class="mfa-summary"></dl>
+<div class="mfa-export"><button type="button" id="mfa-copy">Copy the summary</button><button type="button" id="mfa-notes-csv">Download the notes as CSV</button></div>
+<p id="mfa-copied" role="status" aria-live="polite"></p>
 <h2>File structure</h2>
 <p>Header bytes: <code id="mfa-header-hex"></code></p>
 <div class="scroll-x" role="region" aria-label="Chunks table" tabindex="0">
@@ -119,6 +121,8 @@ export default {
 <tr><td>Change the tempo or the key, then save a new file</td><td><a href="/tools/midi-tempo-changer/">MIDI tempo changer</a> or <a href="/tools/midi-transposer/">MIDI transposer</a></td></tr>
 <tr><td>Compare two files event by event</td><td><a href="/tools/midi-compare/">MIDI compare</a></td></tr>
 <tr><td>Fix a note that never stops</td><td><a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a></td></tr>
+<tr><td>Print the notes or save them as an image</td><td><a href="/tools/printable-piano-roll/">Printable piano roll</a></td></tr>
+<tr><td>Save the lyrics of a karaoke file</td><td><a href="/tools/midi-lyrics/">MIDI lyrics extractor</a></td></tr>
 <tr><td>Get sheet music from the file</td><td><a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a></td></tr>
 <tr><td>Learn what each byte means</td><td><a href="/midi-files/">MIDI file format guide</a></td></tr>
 </tbody></table></figure>
@@ -145,6 +149,11 @@ export default {
 <p>If your MIDI data is in a log, a test, a database or a <code>data:</code> URL rather than a file, open <strong>Or paste the bytes</strong> above and paste it as hex (spaces, commas and <code>0x</code> prefixes are fine) or as Base64. The bytes are decoded in your browser and parsed exactly like a file. For example, this is the complete 42-byte <a href="/midi-test-files/#middle-c-one-beat">one-note test file</a>:</p>
 <pre><code>${tinyHex}</code></pre>
 <p>A single MIDI message rather than a file (such as <code>90 3C 64</code>) belongs in the <a href="/tools/midi-message-decoder/">MIDI message decoder</a> instead.</p>
+<h2 id="notes-csv">MIDI notes as a CSV spreadsheet</h2>
+<p>Press <strong>Download the notes as CSV</strong> to get one row per note: track, channel, note name, MIDI number, velocity, and the start and duration in both seconds and ticks. Each Note On is already paired with its Note Off, and tempo changes are applied to the times. The file opens in Excel, Google Sheets, pandas or R.</p>
+<p>For the one-note test file above, it contains:</p>
+<pre><code>${notesToCsv(parseSmf(tiny)).trim()}</code></pre>
+<p>The event list has its own CSV button. That file has one row per event, so a note takes two rows, and it follows the filters you set.</p>
 <h2 id="json">The JSON output</h2>
 <p>The JSON download is the parser’s own result: <code>format</code>, <code>trackCount</code>, <code>division</code> (either <code>ticksPerQuarter</code> or SMPTE frames and ticks per frame) and a <code>tracks</code> array. Each event has its absolute <code>tick</code>, <code>delta</code>, byte <code>offset</code>, <code>kind</code> (<code>channel</code>, <code>meta</code> or <code>sysex</code>) and decoded fields such as <code>note</code>, <code>velocity</code>, <code>controller</code>, <code>bend</code>, <code>bpm</code>, <code>text</code> or <code>key</code>. Channels are stored 0–15, exactly as in the file. Use it to compare against your own parser, or as test fixtures.</p>
 <p>For the one-note test file above, the parser’s complete JSON output is:</p>

@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Modules whose default export lists generated downloads: [{ file, bytes }]. */
-export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs', './site/demo-songs.mjs'];
+export const DOWNLOAD_SOURCES = ['./site/downloads.mjs', './site/musicxml-samples.mjs', './site/measure-check-samples.mjs', './site/validator-samples.mjs', './site/demo-songs.mjs', './site/lyrics-samples.mjs'];
 
 export const origin = 'https://music-software-development.com';
 export const SITE_NAME = 'Music Software Development';

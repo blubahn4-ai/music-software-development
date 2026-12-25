@@ -1,10 +1,10 @@
 // The MIDI file analyzer page: reads a file, a sample or pasted bytes on the device and shows what is inside.
 import { noteName, parseSmf } from '../lib/smf.mjs';
 import { track } from '../usage.mjs';
-import { damageNotice, reveal } from './file-tool.mjs';
+import { damageNotice, download, reveal } from './file-tool.mjs';
 import { addPlayResultLink, sendFile, toolLinks } from './handoff.mjs';
 import {
-  PAGE_SIZE, analyze, bindFilePicker, channelLabel, chunkLayout, errorMessage, eventRows, exampleName, filterEvents, formatBytes, formatTime, hex, makeSampleMidi, nextFrame, noteLabel, parsePastedBytes, programLabel, readMidiFile, rowCells, stuckNoteReport, toCsv, toJson,
+  PAGE_SIZE, analyze, bindFilePicker, channelLabel, chunkLayout, errorMessage, eventRows, exampleName, filterEvents, formatBytes, formatTime, hex, makeSampleMidi, nextFrame, noteLabel, notesToCsv, parsePastedBytes, programLabel, readMidiFile, rowCells, stuckNoteReport, toCsv, toJson,
 } from './midi-file-analyzer.mjs';
 
 // ---------------------------------------------------------------- browser UI
@@ -193,6 +193,7 @@ function initAnalyzer(root) {
       playFile.textContent = 'Play this file in the MIDI player';
       damageNotice(notice, analysis.damage, () => current && { bytes: current.bytes, name: current.fileName });
       renderSummary(fileName, bytes.length, analysis);
+      $('mfa-copied').textContent = '';
       renderChunks(bytes, smf);
       renderStuck(smf, bytes, fileName);
       renderTracks(analysis);
@@ -263,6 +264,29 @@ function initAnalyzer(root) {
   more.addEventListener('click', () => {
     appendRows();
     if (more.hidden) $('mfa-events-wrap').focus();
+  });
+  const baseName = () => current.fileName.replace(/\.(mid|midi|rmi|kar)$/i, '');
+  $('mfa-notes-csv').addEventListener('click', () => {
+    if (!current) return;
+    download(notesToCsv(current.smf), `${baseName()}-notes.csv`, 'text/csv;charset=utf-8');
+    status.textContent = `CSV with ${current.analysis.noteCount.toLocaleString('en-US')} notes created on your device.`;
+    track('midi-file-analyzer', 'download', current.source);
+  });
+  $('mfa-copy').addEventListener('click', async () => {
+    if (!current) return;
+    const said = $('mfa-copied');
+    const items = [...$('mfa-summary').children];
+    const text = items.filter((n) => n.tagName === 'DT').map((dt) => {
+      const list = [...dt.nextElementSibling.querySelectorAll('li')].map((li) => `\n  - ${li.textContent}`).join('');
+      return `${dt.textContent}: ${list || dt.nextElementSibling.textContent}`;
+    }).join('\n');
+    try {
+      await navigator.clipboard.writeText(text + '\n');
+      said.textContent = 'Summary copied.';
+    } catch {
+      getSelection().selectAllChildren($('mfa-summary'));
+      said.textContent = 'Copying was blocked, so the summary is selected instead.';
+    }
   });
   $('mfa-json').addEventListener('click', () => {
     if (!current) return;

@@ -20,6 +20,7 @@
 .cv-error:empty, .cv-warnings:empty { display: none; }
 .cv-warnings { margin: 0; color: #ffd28a; padding-left: 1.2rem; }
 .cv-preview { max-height: 22rem; overflow: auto; font-size: .82rem; white-space: pre; }
+#mly-output { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-table { width: 100%; border-collapse: collapse; }
 .cv-table th, .cv-table td { text-align: start; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
 .cv-samples a { white-space: nowrap; }

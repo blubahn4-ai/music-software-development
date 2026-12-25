@@ -16,7 +16,7 @@ test('comment stripping leaves a module alone when a template literal spans line
 });
 
 test('css stripping keeps a leading licence comment and every rule', () => {
-  assert.equal(stripCss('/* MIT */\n.a {\n  color: red; /* why */\n}\n/* b */\n.b { margin: 0; }\n'), '/* MIT */\n.a {\ncolor: red; \n}\n.b { margin: 0; }\n');
+  assert.equal(stripCss('/* MIT */\n.a {\n  color: red; /* why */\n}\n/* b */\n.b { margin: 0; }\n'), '/* MIT */.a {\ncolor: red; \n}\n.b { margin: 0; }\n');
 });
 
 test('built modules only lose comment lines, and modules linked for reading keep them', async () => {

@@ -1,0 +1,27 @@
+/* Printable piano roll */
+.ppr-preview { border: 1px solid var(--line); border-radius: .5rem; background: #fff; overflow: auto; }
+.ppr-preview svg { display: block; width: 100%; height: auto; }
+.ppr-preview:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.ppr-pager { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.ppr-pager button { margin: 0; }
+#ppr-paper { display: none; }
+@media (max-width: 650px) {
+  /* A whole page is too small to read on a phone, so the preview scrolls sideways. */
+  .ppr-preview svg { width: 760px; }
+  #ppr-options .cv-row:has(select) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  #ppr-options .cv-row label { font-size: .92rem; }
+  #ppr-options .cv-row:has(.cv-check) { gap: 0 1rem; }
+}
+@page { margin: 8mm; }
+@page ppr-landscape { size: landscape; margin: 8mm; }
+@page ppr-portrait { size: portrait; margin: 8mm; }
+@media print {
+  body:has(> #ppr-paper) { background: #fff; }
+  body:has(> #ppr-paper) > :not(#ppr-paper) { display: none; }
+  #ppr-paper { display: block; }
+  #ppr-paper.ppr-landscape { page: ppr-landscape; }
+  #ppr-paper.ppr-portrait { page: ppr-portrait; }
+  #ppr-paper > div { break-after: page; break-inside: avoid; }
+  #ppr-paper > div:last-child { break-after: auto; }
+  #ppr-paper svg { display: block; width: 100%; height: auto; max-height: 96vh; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

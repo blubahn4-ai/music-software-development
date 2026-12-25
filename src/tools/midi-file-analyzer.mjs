@@ -1,6 +1,6 @@
 // MIDI file analyzer: analysis helpers, importable in Node. The page's own interface is in midi-file-analyzer-ui.mjs,
 // and helpers that other tools need are in midi-file-common.mjs. Nothing is uploaded.
-import { GM_PROGRAMS, noteName, singlePattern, summarize, tempoMap } from '../lib/smf.mjs';
+import { GM_PROGRAMS, extractNotes, noteName, singlePattern, summarize, tempoMap } from '../lib/smf.mjs';
 import { hex } from './midi-error.mjs';
 import { formatPosition, formatTime, makeBarCounter, timeSignatures } from './midi-file-common.mjs';
 import { stuckNoteReport } from './stuck-report.mjs';
@@ -132,6 +132,18 @@ export function eventRows(smf, track = -1) {
   if (track >= 0) return smf.tracks[track].events.map((event) => ({ track, event }));
   const rows = smf.tracks.flatMap((t, i) => t.events.map((event) => ({ track: i, event })));
   return rows.sort((a, b) => a.event.tick - b.event.tick); // stable: keeps track and file order on equal ticks
+}
+
+/**
+ * One row per note, for a spreadsheet: start and length in seconds and ticks. Note names use a plain # so that they
+ * survive any import setting. In a format 2 file each track is timed by its own tempo.
+ */
+export function notesToCsv(smf) {
+  const rows = extractNotes(smf).map((n) => [
+    n.track + 1, n.channel + 1, noteName(n.pitch).replace('♯', '#'), n.pitch, n.velocity,
+    n.start.toFixed(3), (n.end - n.start).toFixed(3), n.startTick, n.endTick - n.startTick,
+  ].join(','));
+  return ['Track,Channel,Note,MIDI number,Velocity,Start (s),Duration (s),Start tick,Duration (ticks)', ...rows].join('\r\n') + '\r\n';
 }
 
 /** Table cells for one row, as strings. `seconds(tick, track)` converts ticks to seconds. */

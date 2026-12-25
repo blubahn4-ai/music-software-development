@@ -35,6 +35,8 @@
 .mfa-filters { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: end; }
 .mfa-filters > div { display: grid; gap: .25rem; min-width: 0; max-width: 100%; }
 .mfa-filters select { max-width: 100%; }
+.mfa-export { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.mfa-export button { margin: 0; }
 #mfa-more { margin-top: .6rem; }
 @media (max-width: 650px) {
   .mfa-summary { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
