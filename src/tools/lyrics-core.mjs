@@ -70,8 +70,8 @@ export function buildLines(smf, source, { encoding = 'auto' } = {}) {
   let line = null;
   let verse = false;
   const close = () => { if (line?.words.some((w) => w.text.trim())) lines.push(line); line = null; };
+  let breaks = 0; // marks in a row, also across events
   for (const e of events) {
-    let breaks = 0;
     for (const p of pieces(e.text, slashes)) {
       if (p in counts) {
         if (line || lines.length) { if (verseMarks.has(p) || breaks > 0) verse = true; }

@@ -57,8 +57,6 @@
 .mp-toggle { background: transparent; color: var(--accent); border: 1px solid var(--accent); min-width: 4.5rem; }
 .mp-toggle[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 @media (max-width: 650px) {
-  .mp-demo-list { display: grid; grid-template-columns: 1fr 1fr; }
-  .mp-demo-list button { padding-inline: .5rem; }
   #mp-roll { height: 280px; }
   .mp-stage.is-falling #mp-roll { height: 340px; }
 }
@@ -128,6 +126,9 @@ html.mp-locked, html.mp-locked body { overflow: hidden; }
 @media (max-width: 650px) {
   .mp-transport { gap: .5rem; }
   .mp-transport button { min-width: 0; padding-inline: .7rem; }
+  .mp-transport .mp-icon { min-width: 0 !important; padding-inline: .5rem; }
+  .mp-demo-list { gap: .4rem; }
+  .mp-demo { padding-inline: .6rem; font-size: .95rem; }
   .mp-time { flex: 1 1 100%; order: 5; }
   .mp-part-volume { max-width: none; }
 }

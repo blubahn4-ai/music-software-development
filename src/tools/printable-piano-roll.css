@@ -8,8 +8,8 @@
 @media (max-width: 650px) {
   /* A whole page is too small to read on a phone, so the preview scrolls sideways. */
   .ppr-preview svg { width: 760px; }
-  #ppr-options .cv-row:has(select) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-  #ppr-options .cv-row label { font-size: .92rem; }
+  #ppr-options .cv-row:has(select) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  #ppr-options .cv-row > div:nth-child(3) { grid-column: 1 / -1; }
   #ppr-options .cv-row:has(.cv-check) { gap: 0 1rem; }
 }
 @page { margin: 8mm; }
