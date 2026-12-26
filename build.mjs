@@ -193,7 +193,7 @@ export function renderPage(page, pages, { indexable, usageCounting = false }) {
     (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + preloads + (missing ? '' : structuredData(page)) +
     '</head><body' + (indexable && usageCounting && !missing ? ' data-usage-counting="on"' : '') + '><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
-    '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.</footer></body></html>\n';
+    '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.' + (page.footerCredit ?? '') + '</footer></body></html>\n';
 }
 
 /**
