@@ -14,8 +14,8 @@
 .home-actions a:focus-visible{outline:3px solid #53327c;outline-offset:4px}
 .home-hero-image{margin:0;position:relative;min-height:100%;background:#2d2435;overflow:hidden}
 .home-hero-image img{display:block;width:100%;height:100%;min-height:100%;max-height:none;max-width:none;object-fit:cover;object-position:center;border:0;border-radius:0;margin:0}
-.home-image-note{position:absolute;right:.8rem;bottom:.8rem;max-width:calc(100% - 1.6rem);padding:.25rem .5rem;background:#161524e6;border-radius:.3rem;color:#f5efff!important;font-size:.65rem;margin:0}
-.home-image-note a,.home-image-note a:visited{color:#f1e1ff;text-underline-offset:.2em}.home-image-note a:focus-visible{outline:2px solid white;outline-offset:2px}
+.home-image-note{padding:0;margin:.45rem 0 0;color:var(--muted);font-size:.75rem;line-height:1.5;max-width:none}
+.home-image-note a,.home-image-note a:visited{color:var(--accent);text-underline-offset:.2em}.home-image-note a:focus-visible{outline:2px solid white;outline-offset:2px}
 .home-privacy{max-width:none;margin:0;padding:1rem 1.25rem;background:#282338;border-radius:0 0 .8rem .8rem;border:1px solid var(--line);border-top:0;font-size:.91rem;color:#efe5ff;text-align:center}
 .home-compose{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(1rem,3vw,2.5rem);align-items:center;padding:clamp(1.1rem,3vw,2.25rem);margin:clamp(1.5rem,4vw,3rem) 0;background:var(--panel);border:1px solid var(--line);border-radius:.8rem}
 .home-compose-visual{min-width:0}.home-compose-visual svg{display:block;height:auto;max-width:100%}.home-visual-note{font-size:.7rem;color:var(--muted);margin:.4rem 0 0}
