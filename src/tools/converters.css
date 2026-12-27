@@ -111,3 +111,4 @@
 .ins-part select { width: 100%; }
 .ins-gm dt { font-weight: 700; margin-top: .6rem; }
 .ins-gm dd { margin: 0; color: var(--muted); max-width: 69ch; }
+#mrg-files .cv-buttons { margin-top: .6rem; }
