@@ -49,6 +49,58 @@ export function pedalIntervals(events) {
   return out;
 }
 
+/**
+ * Pitch bend per channel, in cents: [[{ time, cents }]] with times in seconds, or null for a channel that never bends.
+ * The bend range is 2 semitones until the file sets another with RPN 0 (CC 101 and 100 both 0, then CC 6 semitones and
+ * CC 38 cents). Reset All Controllers (CC 121) centres the bend and deselects the RPN but keeps the range (RP-015).
+ */
+export function bendTimelines(smf, map) {
+  const lists = Array.from({ length: 16 }, () => []);
+  for (const t of smf.tracks) for (const e of t.events) {
+    if (e.type === 'pitchBend' || (e.type === 'controlChange' && [6, 38, 98, 99, 100, 101, 121].includes(e.controller))) lists[e.channel].push(e);
+  }
+  return lists.map((events, channel) => {
+    if (channel === DRUM_CHANNEL || !events.some((e) => e.type === 'pitchBend' && e.bend !== 0)) return null;
+    events.sort((a, b) => a.tick - b.tick);
+    let bend = 0;
+    let semitones = 2;
+    let fine = 0;
+    let msb = 127;
+    let lsb = 127;
+    let last = 0;
+    const out = [];
+    for (const e of events) {
+      if (e.type === 'pitchBend') bend = e.bend;
+      else if (e.controller === 101) msb = e.value;
+      else if (e.controller === 100) lsb = e.value;
+      else if (e.controller === 98 || e.controller === 99) msb = lsb = 127; // data entry now belongs to an NRPN
+      else if (e.controller === 121) { bend = 0; msb = lsb = 127; }
+      else if (msb === 0 && lsb === 0) { if (e.controller === 6) semitones = e.value; else fine = e.value; }
+      const cents = (bend / (bend < 0 ? 8192 : 8191)) * (semitones * 100 + fine);
+      if (cents === last) continue;
+      last = cents;
+      const time = map.ticksToSeconds(e.tick);
+      if (out.length && out[out.length - 1].time === time) out[out.length - 1].cents = cents;
+      else out.push({ time, cents });
+    }
+    return out;
+  });
+}
+
+/** The bend in force at `time` and the changes after it, before `until`: { cents, changes: [{ time, cents }] }. */
+export function bendsFor(timeline, time, until) {
+  let lo = 0;
+  let hi = timeline.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeline[mid].time <= time + 1e-9) lo = mid + 1;
+    else hi = mid;
+  }
+  let to = lo;
+  while (to < timeline.length && timeline[to].time < until) to++;
+  return { cents: lo ? timeline[lo - 1].cents : 0, changes: timeline.slice(lo, to) };
+}
+
 /** Amplitude for channel volume (CC7) and expression (CC11), using the General MIDI curve: 40·log10(value/127) dB each. */
 export const controllerGain = (volume, expression) => ((volume / 127) * (expression / 127)) ** 2;
 
@@ -56,6 +108,7 @@ export const controllerGain = (volume, expression) => ((volume / 127) * (express
  * Adds what the player needs to hear each note as the file intends. For every note (sorted by start tick):
  * - `program`: the Program Change in force on its channel when it starts (same tick counts);
  * - `part`: partKey(track, channel);
+ * - `bend`: the pitch bend timeline of its channel, only on channels that bend (bendTimelines);
  * - `level`: relative loudness from CC7 × CC11 at the note's start, scaled so the loudest note in the file is 1;
  * - `soundEnd`: when the sound stops. A note released while the sustain pedal is down keeps sounding until the
  *   pedal is lifted, or until the same key is struck again on that channel, never earlier than its written end.
@@ -99,11 +152,13 @@ export function applyPlayback(smf, notes, map) {
     }
     return null;
   };
+  const bends = bendTimelines(smf, map);
   const songEnd = map.ticksToSeconds(lastTick);
   const lastOnKey = new Map(); // channel*128+pitch → previous note, for re-strikes
   for (const n of notes) {
     n.level = maxGain > 0 ? n.level / maxGain : 0;
     n.soundEnd = n.end;
+    if (bends[n.channel]) n.bend = bends[n.channel];
     if (n.channel !== DRUM_CHANNEL) {
       const up = pedalUpAt(n.channel, n.endTick);
       if (up !== null) {

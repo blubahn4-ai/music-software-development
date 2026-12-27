@@ -25,7 +25,7 @@ export default {
   order: 110,
   title: 'MIDI troubleshooting: stuck notes, no sound',
   description: 'Fix MIDI problems step by step: no sound, stuck notes, wrong octaves, latency, doubled notes, missing devices, Web MIDI errors and files importing at the wrong tempo.',
-  updated: '2026-12-24',
+  updated: '2026-12-27',
   card: { rank: 5, name: 'MIDI troubleshooting', summary: 'Symptom, cause, check and fix for silence, stuck notes, wrong octaves, timing, loops and file imports.' },
   related: ['/midi-messages/', '/web-midi-api/', '/midi-files/', '/web-audio-timing/', '/tools/midi-stuck-note-fixer/', '/tools/midi-note/', '/tools/midi-file-analyzer/', '/tools/midi-format-converter/', '/tools/midi-tempo-changer/', '/tools/midi-player/'],
   content: `<h1>MIDI troubleshooting</h1>
@@ -162,7 +162,7 @@ ${issue('file-import', 'MIDI files that import incorrectly', {
 <li><strong>Format 0 vs format 1.</strong> A format 0 file has one track holding all channels, and many DAWs import it as one track. Format 1 keeps one track per part.</li>
 <li><strong>Tempo.</strong> No tempo event means 120 BPM. In format 1, tempo events belong in the first track. Files that put them elsewhere, and DAWs set to ignore file tempo, both give wrong speeds.</li>
 <li><strong>Division.</strong> A reader that assumes a PPQ instead of reading the header misplaces every note. SMPTE-division files are not supported by some programs.</li>
-<li><strong>Instruments.</strong> Missing Program Changes, or bank select messages that the receiving synth does not understand. Drums not on channel 10 play as pitched notes under General MIDI.</li>
+<li><strong>Instruments.</strong> Missing Program Changes, or bank select messages that the receiving synth does not understand. Drums not on channel 10 play as pitched notes under General MIDI. The <a href="/tools/midi-instrument-changer/">MIDI instrument changer</a> can set both.</li>
 <li><strong>Missing or doubled notes.</strong> Parsers that ignore running status or zero-velocity Note Ons. Truncated files whose track length runs past the end.</li>
 <li><strong>Garbled names or lyrics.</strong> Text events have no declared encoding.</li>
 </ul>`,

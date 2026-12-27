@@ -93,3 +93,21 @@
 
 /* "Play the result in the MIDI player" link added next to the download button (handoff.mjs). */
 .handoff-play { display: inline-flex; align-items: center; min-height: 44px; margin-left: 0.75rem; }
+/* MIDI merger: the list of files. */
+.mrg-list { margin: 0; padding-left: 1.6rem; display: grid; gap: .6rem; }
+.mrg-list li { max-width: none; border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
+.mrg-name { display: grid; overflow-wrap: anywhere; }
+.mrg-name span { color: var(--muted); font-size: .9rem; }
+.mrg-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
+.mrg-controls button { margin: 0; }
+.cv .mrg-times { display: flex; align-items: center; gap: .5rem; }
+.mrg-times input { width: 5rem; }
+/* MIDI instrument changer: one box per channel. */
+.ins-parts { display: grid; gap: .75rem; }
+.cv .ins-part { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; padding: .5rem 1rem 1rem; min-width: 0; }
+.ins-part legend { font-weight: 700; overflow-wrap: anywhere; max-width: 100%; }
+.ins-part > div { min-width: 0; max-width: 100%; flex: 0 1 20rem; }
+.ins-part > .ins-to { flex-basis: 9rem; }
+.ins-part select { width: 100%; }
+.ins-gm dt { font-weight: 700; margin-top: .6rem; }
+.ins-gm dd { margin: 0; color: var(--muted); max-width: 69ch; }

@@ -58,11 +58,21 @@ export function matchNotes(aNotes, bNotes, window) {
     byKey.get(key).push(i);
   });
   const used = new Set();
+  for (const list of byKey.values()) list.sort((x, y) => bNotes[x].start - bNotes[y].start);
   const pairs = [];
   const removed = [];
   aNotes.forEach((a) => {
     let best = -1, bestGap = Infinity;
-    for (const i of byKey.get(a.channel * 128 + a.pitch) ?? []) {
+    const list = byKey.get(a.channel * 128 + a.pitch) ?? [];
+    // Only candidates inside the window are looked at: long files repeat the same key thousands of times.
+    let first = 0;
+    for (let hi = list.length; first < hi; ) {
+      const mid = (first + hi) >> 1;
+      if (bNotes[list[mid]].start < a.start - window - EPS) first = mid + 1; else hi = mid;
+    }
+    for (let c = first; c < list.length; c++) {
+      const i = list[c];
+      if (bNotes[i].start > a.start + window + EPS) break;
       if (used.has(i)) continue;
       const gap = Math.abs(bNotes[i].start - a.start);
       if (gap <= window + EPS && gap < bestGap) { best = i; bestGap = gap; }

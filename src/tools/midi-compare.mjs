@@ -1,4 +1,5 @@
 import { compareMidi, differencesCsv } from './compare-core.mjs';
+import { parseSmf } from '../lib/smf.mjs';
 import { errorMessage } from './midi-error.mjs';
 import { fileSource, fetchSample, download, facts } from './file-tool.mjs';
 import { track } from '../usage.mjs';
@@ -45,7 +46,16 @@ if (root) {
     status.textContent = result.identical ? 'No differences found.' : 'Differences listed below, earliest first.';
     track('midi-compare', 'run', source);
   }
-  for (const k of ['a', 'b']) fileSource({ input: $(`cmp-${k}-file`), drop: $(`cmp-${k}-drop`), onFile: (f) => { files[k] = f; run(); } });
+  for (const k of ['a', 'b']) fileSource({ input: $(`cmp-${k}-file`), drop: $(`cmp-${k}-drop`), onFile: (f) => {
+    // Say at once that a file cannot be read, not only after the second one was chosen.
+    let problem = '';
+    try { parseSmf(f.bytes); } catch (e) { problem = `File ${k.toUpperCase()}, ${f.name}: ${errorMessage(e)}`; track('midi-compare', 'error', f.source); }
+    files[k] = problem ? null : f;
+    result = null;
+    $('cmp-report').hidden = true;
+    error.textContent = problem;
+    run();
+  } });
   $('cmp-sample').addEventListener('click', async () => {
     try {
       [files.a, files.b] = await Promise.all([fetchSample('/downloads/compare-original.mid'), fetchSample('/downloads/compare-edited.mid')]);

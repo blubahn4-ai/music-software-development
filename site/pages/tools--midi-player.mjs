@@ -30,7 +30,7 @@ export default {
   title: 'MIDI player online – free piano roll MIDI viewer',
   description:
     'Play MIDI files online for free, with no account. Watch a piano roll or falling notes, slow down, loop, mute or solo tracks and export WAV. Files stay on your device.',
-  updated: '2026-12-24',
+  updated: '2026-12-27',
   card: {
     rank: 1,
     name: 'MIDI player and viewer',
@@ -184,6 +184,9 @@ ${demos.map((d) => `<li><strong>${escapeHtml(d.title)}</strong>: ${escapeHtml(d.
 <li>Wrong key? Shift every note with the <a href="/tools/midi-transposer/">MIDI transposer</a>.</li>
 <li>Sloppy timing, uneven velocities or drums you don’t want? Use <a href="/tools/midi-cleanup/">MIDI cleanup</a> to quantize, even out velocities and remove the drum channel.</li>
 <li>Need one instrument on its own? Save each track or channel as a separate file with the <a href="/tools/midi-track-splitter/">MIDI track splitter</a>.</li>
+<li>Want other instruments? Pick them in the <a href="/tools/midi-instrument-changer/">MIDI instrument changer</a>, which saves them in the file.</li>
+<li>Only need a few bars, or a long silence gone? Use the <a href="/tools/midi-trimmer/">MIDI trimmer</a>.</li>
+<li>Several files to play in a row? Join them with the <a href="/tools/midi-merger/">MIDI merger</a>.</li>
 <li>Want it on paper? Make a <a href="/tools/printable-piano-roll/">printable piano roll</a> as PDF, PNG or SVG.</li>
 <li>Have sheet music instead? Convert MusicXML first with the <a href="/tools/musicxml-to-midi/">MusicXML to MIDI converter</a>.</li>
 <li>Notes that never stop? The <a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a> tells a missing Note Off apart from a sustain pedal left down, and repairs it.</li>
@@ -205,7 +208,8 @@ ${demos.map((d) => `<li><strong>${escapeHtml(d.title)}</strong>: ${escapeHtml(d.
 <li><strong>Sustain pedal (CC64):</strong> a note released while the pedal is down keeps sounding until the pedal comes up, or until the same key is played again. The roll still draws each note at its written length. Untick <em>Sustain pedal</em> to hear the written lengths only.</li>
 <li><strong>Channel volume (CC7) and expression (CC11):</strong> set the balance between parts at the moment each note starts, using the General MIDI volume curve.</li>
 <li><strong>Program changes:</strong> pick the instrument family for each note, even when a channel changes instrument halfway through.</li>
-<li><strong>Not yet:</strong> pitch bend, pan, modulation and fades inside a note. Each note keeps the level it started with.</li>
+<li><strong>Pitch bend:</strong> slides and bends are heard, including while a note is held. The range is 2 semitones unless the file sets another one (RPN 0). Drums don’t bend. The piano roll still draws each note at its written pitch.</li>
+<li><strong>Not yet:</strong> pan, modulation (vibrato) and fades inside a note. Each note keeps the level it started with.</li>
 </ul>
 
 <h2>How notes are scheduled</h2>

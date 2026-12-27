@@ -118,7 +118,7 @@ export function convertMidi(input, { grid = 0.25, splitBy = 'auto', includeDrums
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(n);
   }
-  const endTick = Math.max(...notes.map((n) => Math.round(n.endTick / gridTicks) * gridTicks));
+  const endTick = notes.reduce((max, n) => Math.max(max, Math.round(n.endTick / gridTicks) * gridTicks), 0);
   const measures = measureGrid(timeSigs, ppq, endTick);
   const fifths = keySig ? Math.max(-7, Math.min(7, keySig.sharpsFlats)) : 0;
   const flats = fifths < 0;

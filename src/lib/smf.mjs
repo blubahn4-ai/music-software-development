@@ -147,6 +147,8 @@ export function identifyNonMidi(bytes) {
   if (text.startsWith('<?xml') || text.startsWith('<score-')) return 'It looks like an XML file. If it is a MusicXML score, use the MusicXML to MIDI converter';
   if (head.startsWith('%PDF')) return 'It is a PDF document';
   if (bytes.length && bytes.subarray(0, 4096).every((b) => b === 0)) return 'It starts with nothing but zero bytes, so the copy or download probably failed. Get the file again';
+  const start = bytes.subarray(0, 512);
+  if (start.length && start.every((b) => (b >= 0x20 && b < 0x7f) || b === 9 || b === 10 || b === 13)) return 'It is a text file, not MIDI. If it lists MIDI bytes as hex, paste them into the MIDI file analyzer';
   return '';
 }
 
@@ -614,7 +616,8 @@ export function writeSmf({ format = 1, division = 480, tracks }) {
     let last = 0;
     for (const e of events) {
       if (!Number.isInteger(e.tick) || e.tick < 0) throw new RangeError('Event ticks must be non-negative integers.');
-      body.push(...encodeVlq(e.tick - last), ...e.bytes);
+      body.push(...encodeVlq(e.tick - last));
+      for (const b of e.bytes) body.push(b); // one at a time: a long System Exclusive message has too many bytes to spread
       last = e.tick;
     }
     const endTick = Math.max(last, ...track.filter((e) => e.bytes[0] === 0xff && e.bytes[1] === 0x2f).map((e) => e.tick));
