@@ -216,6 +216,52 @@ test('pieces: every note lands in exactly one piece, and the ZIP holds them all'
   assert.throws(() => splitEvery(song.bytes, 0), /whole number/);
 });
 
+test('trim: a cut in seconds is exact, with none of the leeway that bar lines get', () => {
+  // 120 BPM: the note runs from 0.979 to 1.5 s, across the cut at 1 s.
+  const song = file([[tempo(0, 120), note(0, 100, 60), note(940, 500, 62), note(1920, Q, 64)]]).bytes;
+  const cut = (range, held) => { const r = trimMidi(song, range, { held }); return extractNotes(parseSmf(r.bytes)).map((n) => [n.pitch, n.startTick, n.endTick]); };
+  assert.deepEqual(cut({ unit: 'seconds', from: 0, to: 1 }), [[60, 0, 100], [62, 940, 960]], 'its first 20 ticks are inside the window');
+  assert.deepEqual(cut({ unit: 'seconds', from: 1, to: 2 }), [[62, 0, 480]], 'the rest starts at the cut');
+  assert.deepEqual(cut({ unit: 'seconds', from: 1, to: 2 }, 'drop'), [], 'or is left out when asked');
+  assert.equal(trimMidi(song, { unit: 'seconds', from: 1, to: 2 }, { held: 'drop' }).dropped, 1);
+  // A leftover of 10 ticks is short, but it is in the window that was asked for.
+  assert.deepEqual(cut({ unit: 'seconds', from: 90 / 960, to: 1 }), [[60, 0, 10], [62, 850, 870]]);
+  // At a bar line that was picked as a bar, a note played 20 ticks early still belongs to the bar it was meant for.
+  const early = file([[tempo(0, 120), note(0, Q, 60), note(BAR - 20, Q, 62), note(2 * BAR, Q, 64)]]).bytes;
+  const pitches = (range, held) => extractNotes(parseSmf(trimMidi(early, range, { held }).bytes)).map((n) => n.pitch);
+  assert.deepEqual([pitches({ unit: 'bars', from: 1, to: 1 }), pitches({ unit: 'bars', from: 2, to: 2 }, 'drop')], [[60], [62]]);
+  assert.deepEqual([pitches({ unit: 'seconds', from: 0, to: 2 }), pitches({ unit: 'seconds', from: 2, to: 4 }, 'drop')], [[60, 62], []]);
+});
+
+test('trim: a note that only the pedal still holds counts as sounding at the cut', () => {
+  // 120 BPM. The key goes up at 0.5 s; the pedal holds the sound until 1.5 s.
+  const song = (...more) => file([[tempo(0, 120), cc(0, 64, 127), note(0, Q, 60), cc(1440, 64, 0), ...more, note(4 * Q, Q, 72)]]).bytes;
+  const cut = (bytes, from, to, held) => { const r = trimMidi(bytes, { unit: 'seconds', from, to }, { held }); return { ...r, list: soundsOf(r.bytes).map((n) => [n.pitch, n.at, n.length]) }; };
+  const middle = cut(song(), 0.75, 1.25);
+  assert.deepEqual([middle.list, middle.notes, middle.restarted, middle.shortened], [[[60, 0, 0.5]], 1, 1, 1]);
+  assert.deepEqual(cut(song(), 0.75, 2).list, [[60, 0, 0.75]], 'it ends when the pedal comes up');
+  assert.deepEqual(cut(song(), 0.5, 1).list, [[60, 0, 0.5]], 'also when the key goes up exactly at the cut');
+  assert.deepEqual(cut(song(), 1.5, 2).list, [], 'not once the pedal is up');
+  const dropped = cut(song(), 0.75, 1.25, 'drop');
+  assert.deepEqual([dropped.list, dropped.dropped], [[], 1]);
+  // Striking the key again ends the old sound: one restarted note, then the new one, and no Note Off that silences it.
+  const again = cut(song(note(2 * Q, 60, 60)), 0.75, 1.5);
+  assert.deepEqual(again.list.map(([pitch, at]) => [pitch, at]), [[60, 0], [60, 0.25]]);
+  assert.ok(again.list[0][2] < 0.25 && again.list[0][2] > 0.24);
+  assert.equal(again.list[1][2], 0.063);
+  // The pedal and the notes may be on different tracks. Drums are not sustained.
+  const split = file([[tempo(0, 120), cc(0, 64, 127), cc(0, 64, 127, 9)], [note(0, Q, 60)], [note(0, Q, 38, 9), note(4 * Q, Q, 60, 1)]]).bytes;
+  assert.deepEqual(cut(split, 0.75, 1.25).list, [[60, 0, 0.5]]);
+  // Reset All Controllers lifts the pedal.
+  assert.deepEqual(cut(song(cc(700, 121, 0)), 0.75, 1.25).list, []);
+});
+
+test('trim: by bars, a pedal lifted just after the bar line does not repeat the old chord', () => {
+  const song = (up) => file([[tempo(0, 120), cc(0, 64, 127), note(0, Q, 60), cc(BAR + up, 64, 0), note(BAR, Q, 64)]]).bytes;
+  const bar2 = (up) => soundsOf(trimMidi(song(up), { unit: 'bars', from: 2, to: 2 }).bytes).map((n) => n.pitch).sort();
+  assert.deepEqual([bar2(120), bar2(Q)], [[64], [60, 64]]);
+});
+
 // ---------------------------------------------------------------- instrument changer
 
 test('instruments: listed per channel and program, with notes before any choice apart', () => {
@@ -246,7 +292,40 @@ test('instruments: the bytes of the worked example, and nothing else, change', (
 test('instruments: the bank of a replaced sound goes back to 0; a kept one stays', () => {
   const song = file([[cc(0, 0, 8), cc(0, 32, 3), prog(0, 40), note(0, Q, 60), cc(Q, 0, 9), prog(Q, 50), note(Q, Q, 60)]]).bytes;
   const sent = parseSmf(changeInstruments(song, { programs: [{ channel: 0, from: 40, to: 1 }] }).bytes).tracks[0].events.filter((e) => e.type === 'controlChange' || e.type === 'programChange').map((e) => [e.controller ?? 'program', e.value ?? e.program]);
-  assert.deepEqual(sent, [[0, 0], [32, 0], ['program', 1], [0, 9], ['program', 50]]);
+  assert.deepEqual(sent, [[0, 0], [32, 0], ['program', 1], [0, 9], [32, 3], ['program', 50]]);
+});
+
+test('instruments: a sound that was not picked keeps the bank it had, even if the file chose that bank only once', () => {
+  /** The bank and program in force for every note, as a device that is sent these events hears them. */
+  const heard = (bytes) => {
+    const at = Array.from({ length: 16 }, () => ({ msb: 0, lsb: 0, sound: '0/0/0' }));
+    const out = [];
+    parseSmf(bytes).tracks.flatMap((t, track) => t.events.map((e) => ({ e, track }))).sort((a, b) => a.e.tick - b.e.tick || a.track - b.track).forEach(({ e }) => {
+      if (e.kind === 'sysex') at.forEach((c) => { c.msb = c.lsb = 0; });
+      if (e.kind !== 'channel') return;
+      const c = at[e.channel];
+      if (e.controller === 0) c.msb = e.value;
+      else if (e.controller === 32) c.lsb = e.value;
+      else if (e.type === 'programChange') c.sound = `${c.msb}/${c.lsb}/${e.program}`;
+      else if (e.type === 'noteOn' && e.velocity) out.push(`${e.channel}:${e.note}=${c.sound}`);
+    });
+    return out;
+  };
+  const run = (tracks, options) => heard(changeInstruments(file(tracks).bytes, options).bytes);
+  const swap = { programs: [{ channel: 0, from: 10, to: 40 }] };
+  const bank = [cc(0, 0, 8), cc(0, 32, 4)];
+  assert.deepEqual(run([[...bank, prog(0, 10), note(0, Q, 60), prog(Q, 20), note(Q, Q, 62)]], swap), ['0:60=0/0/40', '0:62=8/4/20']);
+  // There and back, twice; on another channel after a move; and with the bank and programs on different tracks.
+  const there = [...bank, prog(0, 10), note(0, Q, 60), prog(Q, 20), note(Q, Q, 62), prog(2 * Q, 10), note(2 * Q, Q, 64), prog(3 * Q, 20), note(3 * Q, Q, 65)];
+  assert.deepEqual(run([there], swap), ['0:60=0/0/40', '0:62=8/4/20', '0:64=0/0/40', '0:65=8/4/20']);
+  assert.deepEqual(run([there], { ...swap, moves: [{ channel: 0, to: 5 }] }), ['5:60=0/0/40', '5:62=8/4/20', '5:64=0/0/40', '5:65=8/4/20']);
+  assert.deepEqual(run([bank, [prog(0, 10), note(0, Q, 60)], [prog(Q, 20), note(Q, Q, 62)]], swap), ['0:60=0/0/40', '0:62=8/4/20']);
+  // Only half of the bank is chosen again; notes before any program; and another channel, which is left alone.
+  assert.deepEqual(run([[...bank, prog(0, 10), note(0, Q, 60), cc(Q, 0, 9), prog(Q, 20), note(Q, Q, 62)]], swap), ['0:60=0/0/40', '0:62=9/4/20']);
+  assert.deepEqual(run([[...bank, note(0, Q, 60), prog(Q, 20), note(Q, Q, 62)]], { programs: [{ channel: 0, from: null, to: 40 }] }), ['0:60=0/0/40', '0:62=8/4/20']);
+  assert.deepEqual(run([[...bank, cc(0, 0, 3, 1), prog(0, 10), prog(0, 10, 1), note(0, Q, 60), note(Q, Q, 61, 1)]], swap), ['0:60=0/0/40', '1:61=3/0/10']);
+  // GM System On between them already took the bank back to 0, so it is not brought back.
+  assert.deepEqual(run([[...bank, prog(0, 10), note(0, Q, 60), ev(Q, 0xf0, 5, 0x7e, 0x7f, 9, 1, 0xf7), prog(Q, 20), note(Q, Q, 62)]], swap), ['0:60=0/0/40', '0:62=0/0/20']);
 });
 
 test('instruments: moving a channel takes everything along, and sharing one is reported', () => {

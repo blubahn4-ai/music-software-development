@@ -81,9 +81,10 @@ export default {
 </ul>
 <h2 id="held">Notes that cross the cut</h2>
 <ul>
-<li><strong>Already sounding at the start:</strong> they start again at the cut, so held chords aren’t missing. Choose <em>Leave them out</em> if you’d rather have a clean start.</li>
+<li><strong>Already sounding at the start:</strong> they start again at the cut, so held chords aren’t missing. That includes notes that only the sustain pedal still holds, which last until the pedal comes up. Restarted notes play at their full loudness, not faded as in the song. Choose <em>Leave them out</em> if you’d rather have a clean start.</li>
 <li><strong>Still sounding at the end:</strong> they’re shortened to end at the cut. A held pedal is released.</li>
-<li><strong>Played a hair early:</strong> live playing often lands just before the beat. A note that starts up to a 32nd note ahead of the cut counts with the bar it was meant for. Leftovers shorter than a 32nd note are dropped, so you don’t hear a click.</li>
+<li><strong>Played a hair early (bars only):</strong> live playing often lands just before the beat. When you cut by bars, a note that starts up to a 32nd note ahead of the bar line counts with the bar it was meant for. Short leftovers from the bar before are dropped: up to a 32nd note of a held key, or an 8th note of a pedal lifted late.</li>
+<li><strong>Cutting by seconds:</strong> the cut is exact. A note that crosses it is split at that point, however short the part that’s left.</li>
 </ul>
 <h2 id="pieces">Cut a song into practice pieces</h2>
 <p>Set <strong>Bars in each piece</strong> and press <strong>Cut into pieces</strong>. You get one file for each group of bars, numbered so they sort in order, and a ZIP with all of them. That’s handy for piano apps that play a whole file. In the <a href="/tools/midi-player/#practice">MIDI player</a> you don’t need to cut anything: set a loop around the bars and slow it down.</p>

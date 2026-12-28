@@ -71,7 +71,7 @@ ${rows}
 <h2 id="limits">Limits</h2>
 <ul>
 <li>The file stores a number, not a sound. A device that doesn’t follow General MIDI may play something else for the same number.</li>
-<li>If the part used a sound from another bank, the bank is set back to 0, where General MIDI devices keep the standard sounds.</li>
+<li>If the part used a sound from another bank, the bank is set back to 0, where General MIDI devices keep the standard sounds. Other instruments on that channel keep their own bank.</li>
 <li>Drum kits other than the standard one work on GS and General MIDI 2 devices. Others ignore the number and keep their only kit.</li>
 <li>Some files pick sounds with System Exclusive messages made for one synth model. Those are kept as they are, and may still override the instrument on that model.</li>
 <li>Format 2 files hold separate patterns. Save them as files with the track splitter first.</li>

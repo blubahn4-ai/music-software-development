@@ -4,6 +4,7 @@ import { channelBytes, eventBytes, lastTickOf, parseSmf, tempoMap, writableForma
 import { writeStoredZip } from '../lib/zip.mjs';
 import { barSegments, barToTick, timeSignatures } from './midi-file-common.mjs';
 import { ChannelState } from './channel-state-core.mjs';
+import { DRUM_CHANNEL, channelTimelines, pedalIntervals } from './player-core.mjs';
 
 export const MAX_PIECES = 500;
 const MAX_WORK = 20_000_000; // pieces × events: a few seconds on a phone
@@ -12,6 +13,29 @@ const isStart = (e) => e.type === 'noteOn' && e.velocity > 0;
 /** Played up to `near` ticks ahead of `line` and sounding mostly after it: a note meant for the bar that starts there. */
 const isAhead = (n, line, near) => n.start < line && n.start >= line - near && n.end - line > line - n.start;
 const isRelease = (e) => e.type === 'noteOff' || (e.type === 'noteOn' && e.velocity === 0);
+
+/**
+ * Adds `sound` to every note: the tick where it stops being heard. A key that goes up while the sustain pedal is down
+ * keeps sounding until the pedal comes up or the key is struck again, as in the player (applyPlayback in player-core.mjs).
+ */
+function addSoundEnds(smf, notes, end) {
+  const pedals = channelTimelines(smf).map((l) => pedalIntervals(l.pedal));
+  const sorted = [...notes].sort((a, b) => a.start - b.start || a.track - b.track);
+  const next = new Map(); // the tick at which the same key is struck next, going back from the end
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const n = sorted[i];
+    const { channel, note } = n.on;
+    const key = channel * 128 + note;
+    n.sound = n.end;
+    const list = channel === DRUM_CHANNEL ? [] : pedals[channel];
+    let lo = 0;
+    let hi = list.length; // the first interval that is not over when the key goes up
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].up <= n.end) lo = mid + 1; else hi = mid; }
+    // It stops one tick before the key is struck again, so that its Note Off cannot silence the new note.
+    if (list[lo]?.down < n.end) n.sound = Math.max(n.end, Math.min(list[lo].up, end, (next.get(key) ?? Infinity) - 1));
+    next.set(key, n.start);
+  }
+}
 
 /** Parses a file and measures it, for the page and for cutting: { smf, map, bars, firstBar, lastBar, seconds, … }. */
 export function openForTrim(bytes) {
@@ -37,6 +61,7 @@ export function openForTrim(bytes) {
       }
     }
   });
+  addSoundEnds(smf, notes, end);
   let first = Infinity;
   let last = 0;
   let lastStart = 0;
@@ -100,12 +125,15 @@ export function rangeToTicks(song, { unit, from, to }) {
 
 /**
  * Cuts [from, to) in ticks out of a song from openForTrim(). options.held: what happens to a note that is already
- * sounding at the start: 'restart' (default: it starts at the cut) or 'drop'.
- * A note played up to a 32nd note ahead of the cut belongs to the bar it was meant for (isAhead), so of two pieces
- * that follow each other only one gets it. Returns { bytes, notes, shortened, restarted, dropped, skippedSysex, durationSeconds }.
+ * sounding at the start, held by its key or by the pedal: 'restart' (default: it starts at the cut) or 'drop'.
+ * options.bars: the cuts are bar lines that were picked as bars. Then a note played up to a 32nd note ahead of the cut
+ * belongs to the bar it was meant for (isAhead), so of two pieces that follow each other only one gets it, and leftovers
+ * of the bar before are left out: up to a 32nd note of a held key, or an 8th note of a pedal, which is often lifted just
+ * after the bar line. Without it the cut is exact to the tick. Returns { bytes, notes, shortened, restarted, dropped, skippedSysex, durationSeconds }.
  */
-export function cutTicks(song, from, to, { held = 'restart' } = {}) {
-  const { smf, near } = song;
+export function cutTicks(song, from, to, { held = 'restart', bars = false } = {}) {
+  const { smf } = song;
+  const near = bars ? song.near : 0;
   const report = { notes: 0, shortened: 0, restarted: 0, dropped: 0, skippedSysex: 0 };
   const at = (tick) => Math.max(0, Math.min(to, tick) - from);
   // Which notes stay, keyed by their Note On; `keep.get(event)` is the event's new tick.
@@ -113,20 +141,23 @@ export function cutTicks(song, from, to, { held = 'restart' } = {}) {
   const pulled = new Set(); // Note Ons from before the cut, now at its first tick
   const extra = smf.tracks.map(() => []);
   for (const n of song.notes) {
-    if (n.start >= to || n.end < from || (n.end === from && n.start < from)) continue;
+    if (n.start >= to || n.sound < from || (n.sound === from && n.start < from)) continue;
     const early = from > 0 && isAhead(n, from, near);
     if (n.start < from && !early) {
-      if (held === 'drop' || n.end - from <= near) { if (n.end - from > near) report.dropped++; continue; }
+      if (n.end - from <= near && n.sound - from <= near * 4) continue; // a leftover
+      if (held === 'drop') { report.dropped++; continue; }
       report.restarted++;
     }
     // Played just ahead of the bar line at the end of the piece: it opens the next piece, not this one.
     if (to < song.limit && isAhead(n, to, near) && n.start > from) continue;
     report.notes++;
-    if (n.end > to) report.shortened++;
+    // The key was already up: from the cut on, the new note lasts as long as the pedal held the old one.
+    const end = n.end <= from && n.start < from ? n.sound : n.end;
+    if (end > to) report.shortened++;
     keep.set(n.on, at(n.start));
     if (n.start < from) pulled.add(n.on);
-    if (n.off && n.end <= to) keep.set(n.off, at(n.end));
-    else extra[n.track].push({ tick: at(n.end), bytes: channelBytes('noteOff', n.on.channel, n.on.note, 64) });
+    if (n.off && end === n.end && end <= to) keep.set(n.off, at(end));
+    else extra[n.track].push({ tick: at(end), bytes: channelBytes('noteOff', n.on.channel, n.on.note, 64) });
   }
 
   // Everything before the cut, in the order it is performed, says how the song is set up at the cut.
@@ -183,7 +214,7 @@ export function cutTicks(song, from, to, { held = 'restart' } = {}) {
 /** Cuts one range out of a file. range: see rangeToTicks. */
 export function trimMidi(input, range, options) {
   const song = openForTrim(input);
-  return cutTicks(song, ...rangeToTicks(song, range), options);
+  return cutTicks(song, ...rangeToTicks(song, range), { ...options, bars: range.unit === 'bars' });
 }
 
 /** Cuts a file into pieces of `every` bars. Returns { pieces: [{ file, label, from, to, notes, bytes }], zip }. */
@@ -200,7 +231,7 @@ export function splitEvery(input, every, { baseName = 'song', held } = {}) {
     const from = i * every + 1;
     const to = Math.min(song.bars, from + every - 1);
     const pad = (n) => String(n).padStart(width, '0');
-    const cut = cutTicks(song, ...rangeToTicks(song, { unit: 'bars', from, to }), { held });
+    const cut = cutTicks(song, ...rangeToTicks(song, { unit: 'bars', from, to }), { held, bars: true });
     return { ...cut, from, to, label: from === to ? `Bar ${from}` : `Bars ${from}–${to}`, file: `${stem}-bars-${pad(from)}-${pad(to)}.mid` };
   });
   return { pieces, bars: song.bars, zip: writeStoredZip(pieces.map((p) => [p.file, p.bytes])) };

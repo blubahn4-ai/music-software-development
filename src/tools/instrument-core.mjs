@@ -11,8 +11,10 @@ export const DRUM_KITS = [[0, 'Standard kit'], [8, 'Room kit'], [16, 'Power kit'
 export const programName = (channel, program) => (channel === DRUMS ? DRUM_KITS.find(([p]) => p === program)?.[1] ?? `Drum kit ${program + 1}` : GM_PROGRAMS[program]);
 
 const isBank = (e) => e.type === 'controlChange' && (e.controller === 0 || e.controller === 32);
-/** Channel events of the whole file in the order they are performed. Track order decides at the same tick. */
-const performed = (smf) => smf.tracks.flatMap((t, track) => t.events.map((e) => ({ e, track })).filter(({ e }) => e.kind === 'channel')).sort((a, b) => a.e.tick - b.e.tick || a.track - b.track);
+/** Turns a device's sounds back to its first bank: GM or GM2 System On, GM System Off, Roland GS reset, Yamaha XG System On. */
+const isReset = (e) => e.kind === 'sysex' && [/^7e,\w+,9,[123](,|$)/, /^41,\w+,42,12,40,0,7f,0(,|$)/, /^43,1\w,4c,0,0,7e,0(,|$)/].some((r) => r.test(Array.from(e.data, (b) => b.toString(16)).join()));
+/** Channel events of the whole file (and those `also` picks) in the order they are performed. Track order decides at the same tick. */
+const performed = (smf, also = () => false) => smf.tracks.flatMap((t, track) => t.events.map((e) => ({ e, track })).filter(({ e }) => e.kind === 'channel' || also(e))).sort((a, b) => a.e.tick - b.e.tick || a.track - b.track);
 
 /**
  * The instruments in a file, by channel: [{ channel, tracks: [names], bank, sounds: [{ program, notes }] }].
@@ -42,7 +44,8 @@ export function listInstruments(smf) {
  *             gets program `to`
  *   moves     [{ channel, to }]: everything on `channel` goes to channel `to`
  * Channels count from 0. The bank of a changed instrument is set to 0, the General MIDI sounds, when the file chose a
- * bank on that channel. Returns { bytes, changed, added, moved, shared }.
+ * bank on that channel. Every other instrument keeps the bank it had: a bank stays in force until the next one is sent,
+ * so it is sent again where the change would have replaced it. Returns { bytes, changed, added, moved, shared }.
  */
 export function changeInstruments(input, { programs = [], moves = [] } = {}) {
   const smf = parseSmf(input);
@@ -57,18 +60,30 @@ export function changeInstruments(input, { programs = [], moves = [] } = {}) {
   const insert = new Map(); // event → byte arrays placed before it
   const report = { changed: 0, added: 0, moved: 0, shared: [] };
   const state = new Map();
-  for (const { e } of performed(smf)) {
-    if (!state.has(e.channel)) state.set(e.channel, { started: false, bank: false, pending: [], first: e });
+  for (const { e } of performed(smf, isReset)) {
+    if (e.kind === 'sysex') { for (const c of state.values()) { c.had = [0, 0]; c.has = [0, 0]; } continue; }
+    // `had` is the bank (CC 0, CC 32) the file has chosen by now; `has` is what the new file has chosen.
+    if (!state.has(e.channel)) state.set(e.channel, { started: false, bank: false, pending: [], first: e, had: [0, 0], has: [0, 0] });
     const c = state.get(e.channel);
-    const cc = (n) => [0xb0 | e.channel, n, 0];
-    if (isBank(e)) { c.bank = true; c.pending.push(e); }
+    const cc = (n, value = 0) => [0xb0 | e.channel, n, value];
+    if (isBank(e)) {
+      c.bank = true;
+      c.pending.push(e);
+      const half = e.controller === 0 ? 0 : 1;
+      c.had[half] = e.value;
+      c.has[half] = e.value;
+    }
     else if (e.type === 'programChange') {
       const to = wanted.get(`${e.channel}:${e.program}`);
       if (to !== undefined) {
         // The bank messages just before belong to the old instrument.
         for (const b of c.pending) replace.set(b, []);
         replace.set(e, [...(c.bank ? [cc(0), cc(32)] : []), [0xc0 | e.channel, to]]);
+        c.has = [0, 0];
         report.changed++;
+      } else if (c.has.some((v, i) => v !== c.had[i])) {
+        replace.set(e, [...[0, 32].filter((n, i) => c.has[i] !== c.had[i]).map((n) => cc(n, c.had[n ? 1 : 0])), eventBytes(e)]);
+        c.has = [...c.had];
       }
       c.pending = [];
       c.started = true;
@@ -79,6 +94,7 @@ export function changeInstruments(input, { programs = [], moves = [] } = {}) {
         for (const b of c.pending) replace.set(b, []);
         c.pending = [];
         insert.set(c.first, [...(c.bank ? [cc(0), cc(32)] : []), [0xc0 | e.channel, to]]);
+        c.has = [0, 0];
         report.added++;
       }
     }

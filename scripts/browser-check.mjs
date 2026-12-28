@@ -12,7 +12,7 @@ import { readFileSync, existsSync, statSync, readdirSync, appendFileSync, mkdirS
 import { join, extname, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
-import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
+import { extractNotes, parseSmf, writeSmf } from '../src/lib/smf.mjs';
 import { MIDI_TOOLS } from '../src/tools/handoff.mjs';
 import { listZip } from '../src/lib/zip.mjs';
 import { bentNoteFile, denseFile, hostileSmpteFile, karaokeFile, lateNoteFile, lateSmpteFile, patternLyricsFile, twoHeldNotesFile } from './fixtures.mjs';
@@ -329,6 +329,21 @@ async function editingAndPlaybackFlows(label, open) {
   await trm.click('#trm-split');
   const zip = await saved(trm, '#trm-zip');
   ok(`${label} trimmer: pieces of two bars in a ZIP`, zip.name === 'late-pieces.zip' && listZip(zip.bytes).map((e) => e.name).join() === 'late-bars-1-2.mid,late-bars-3-4.mid,late-bars-5-5.mid', listZip(zip.bytes).map((e) => e.name).join());
+  // Cuts in seconds are exact, and a note that only the pedal holds starts again at the cut.
+  const at = (tick, ...bytes) => ({ tick, bytes });
+  const heldFile = writeSmf({ format: 0, division: 480, tracks: [[at(0, 0xb0, 64, 127), at(0, 0x90, 60, 90), at(480, 0x80, 60, 0), at(940, 0x91, 62, 90), at(1440, 0x81, 62, 0), at(1440, 0xb0, 64, 0), at(2400, 0x90, 72, 90), at(2880, 0x80, 72, 0)]] });
+  await trm.setInputFiles('#trm-file', midi('held.mid', heldFile));
+  await trm.waitForFunction(() => /^held\.mid/.test(document.getElementById('trm-status').textContent));
+  await trm.check('#trm-seconds');
+  const exact = async (from, to, held) => {
+    await trm.fill('#trm-from', from);
+    await trm.fill('#trm-to', to);
+    await trm.selectOption('#trm-held', held);
+    await trm.click('#trm-run');
+    return extractNotes(parseSmf((await saved(trm, '#trm-download')).bytes)).map((n) => `${n.pitch}:${n.startTick}-${n.endTick}`).sort().join();
+  };
+  const cuts = [await exact('0', '1', 'restart'), await exact('1', '2', 'drop'), await exact('0.75', '1.25', 'restart')].join(' | ');
+  ok(`${label} trimmer: seconds are exact, and pedal-held notes restart`, cuts === '60:0-480,62:940-960 |  | 60:0-480,62:220-480', cuts);
   const trmProblems = await sound(trm, '#trm');
   ok(`${label} trimmer: labels, 44 px controls, no overflow or errors`, !trmProblems.length, trmProblems.join(' | '));
   await trm.setInputFiles('#trm-file', midi('seconds.mid', lateSmpteFile(3)));
@@ -351,6 +366,13 @@ async function editingAndPlaybackFlows(label, open) {
   await shot(ins, 'instruments');
   await ins.selectOption('#ins-all', '0');
   ok(`${label} instruments: one choice for all parts leaves the drums alone`, (await ins.$$eval('#ins-parts select[data-from]', (els) => els.map((e) => e.value).join())) === '0,0,0,' && !(await shown(ins, '#ins-report')));
+  const banks = writeSmf({ format: 0, division: 480, tracks: [[at(0, 0xb0, 0, 8), at(0, 0xb0, 32, 4), at(0, 0xc0, 10), at(0, 0x90, 60, 90), at(480, 0x80, 60, 0), at(480, 0xc0, 20), at(480, 0x90, 62, 90), at(960, 0x80, 62, 0)]] });
+  await ins.setInputFiles('#ins-file', midi('banks.mid', banks));
+  await ins.waitForSelector('#ins-0-10');
+  await ins.selectOption('#ins-0-10', '40');
+  await ins.click('#ins-run');
+  const sent = parseSmf((await saved(ins, '#ins-download')).bytes).tracks[0].events.filter((e) => e.type === 'programChange' || e.type === 'controlChange').map((e) => (e.type === 'programChange' ? `program ${e.program}` : `CC${e.controller}=${e.value}`)).join();
+  ok(`${label} instruments: an instrument that was not picked keeps its bank`, sent === 'CC0=0,CC32=0,program 40,CC0=8,CC32=4,program 20', sent);
   const insProblems = await sound(ins, '#ins');
   ok(`${label} instruments: labels, 44 px controls, no overflow or errors`, !insProblems.length, insProblems.join(' | '));
   await ins.close();

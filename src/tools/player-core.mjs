@@ -11,7 +11,7 @@ export const partKey = (track, channel) => track * 16 + channel;
  * Controller timelines per channel, gathered from every track and sorted by tick (stable, so the order inside a
  * track is kept). MIDI channel state is shared by all tracks, which is why tracks are merged here.
  */
-function channelTimelines(smf) {
+export function channelTimelines(smf) {
   const lists = Array.from({ length: 16 }, () => ({ program: [], pedal: [], volume: [], expression: [] }));
   for (const t of smf.tracks) {
     for (const e of t.events) {

@@ -63,7 +63,7 @@ if (root) {
     let label;
     try {
       const [a, b] = rangeToTicks(song, { unit: unit(), from, to });
-      const bytes = cutTicks(song, a, b, { held: held() });
+      const bytes = cutTicks(song, a, b, { held: held(), bars: unit() === 'bars' });
       const last = unit() === 'bars' ? Math.min(to, song.bars) : to;
       label = unit() === 'bars' ? (from === last ? `bar ${from}` : `bars ${from} to ${last}`) : `${from} s to ${last} s`;
       result = { ...bytes, name: `${stem()}-${unit() === 'bars' ? `bars-${from}-${last}` : `${from}s-${last}s`}.mid` };
