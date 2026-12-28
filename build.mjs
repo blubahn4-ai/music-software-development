@@ -20,6 +20,9 @@ export const REDIRECTS = [
 export const CSP =
   "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'";
 
+// The feedback page alone can connect to the form processor; all other pages retain the original CSP.
+export const FEEDBACK_CSP = CSP + ' https://api.web3forms.com';
+
 const escapeAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const stripTags = (s) => String(s).replace(/<[^>]+>/g, '');
 
@@ -193,7 +196,7 @@ export function renderPage(page, pages, { indexable, usageCounting = false }) {
     (page.styles ?? []).map((href) => '<link rel="stylesheet" href="' + href + '">').join('') + preloads + (missing ? '' : structuredData(page)) +
     '</head><body' + (indexable && usageCounting && !missing ? ' data-usage-counting="on"' : '') + '><a class="skip" href="#content">Skip to content</a><header><a href="/">' + SITE_NAME + '</a>' + nav +
     '</header><main id="content">' + crumbs + content + relatedBlock + scripts +
-    '</main><footer><a href="/about/">About this project</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.' + (page.footerCredit ?? '') + '</footer></body></html>\n';
+    '</main><footer><a href="/about/">About this project</a> · <a href="/about/#website-feedback">Website feedback</a> · <a href="/tools/">All tools</a> · <a href="/guides/">All guides</a> · Browser tools run on your device.' + (page.footerCredit ?? '') + '</footer></body></html>\n';
 }
 
 /**
@@ -280,6 +283,7 @@ export async function build({
   // Production (the custom domain) stays indexable. Every pages.dev address is not production: the project alias,
   // each deployment's own address (<hash>.<project>.pages.dev) and branch aliases (<branch>.<project>.pages.dev).
   else rules.push('https://:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow', 'https://:version.:project.pages.dev/*', '  X-Robots-Tag: noindex, nofollow');
+  rules.push('/about/', '  ! Content-Security-Policy', '  Content-Security-Policy: ' + FEEDBACK_CSP);
   rules.push('/downloads/*', '  Content-Disposition: attachment');
   await writeFile(outDir + '/_headers', rules.join('\n') + '\n');
   await writeFile(outDir + '/_redirects', REDIRECTS.map(([from, to]) => `${from} ${to} 301`).join('\n') + '\n');
