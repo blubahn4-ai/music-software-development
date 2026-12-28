@@ -12,10 +12,10 @@ import { readFileSync, existsSync, statSync, readdirSync, appendFileSync, mkdirS
 import { join, extname, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
-import { parseSmf, extractNotes } from '../src/lib/smf.mjs';
+import { extractNotes, parseSmf, writeSmf } from '../src/lib/smf.mjs';
 import { MIDI_TOOLS } from '../src/tools/handoff.mjs';
 import { listZip } from '../src/lib/zip.mjs';
-import { denseFile, hostileSmpteFile, karaokeFile, lateNoteFile, lateSmpteFile, patternLyricsFile } from './fixtures.mjs';
+import { bentNoteFile, denseFile, hostileSmpteFile, karaokeFile, lateNoteFile, lateSmpteFile, patternLyricsFile, twoHeldNotesFile } from './fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -257,6 +257,176 @@ async function lyricsAndRollFlows(label, open) {
   await roll.close();
 }
 
+/** The merger, trimmer and instrument changer, and what the player does while it is playing. Run at 320, 390, 768 and 1280 px. */
+async function editingAndPlaybackFlows(label, open) {
+  const midi = (name, bytes) => ({ name, mimeType: 'audio/midi', buffer: Buffer.from(bytes) });
+  const text = (page, id) => page.textContent(id);
+  const shown = (page, id) => page.$eval(id, (el) => el.getClientRects().length > 0);
+  const saved = async (page, button) => {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(button)]);
+    return { name: d.suggestedFilename(), bytes: new Uint8Array(readFileSync(await d.path())) };
+  };
+  const shot = async (page, name) => {
+    if (!process.env.SHOTS_DIR) return;
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(process.env.SHOTS_DIR, `${name}-${page.viewportSize().width}.png`), fullPage: true });
+  };
+  /** Labels, 44 px controls, no sideways scrolling, no errors. */
+  const sound = async (page, root) => {
+    const problems = await page.$$eval(`${root} button, ${root} select, ${root} input`, (els) => els.filter((e) => e.getClientRects().length).flatMap((e) => {
+      const box = (e.type === 'checkbox' || e.type === 'radio' ? e.closest('label') : e).getBoundingClientRect();
+      const named = e.tagName === 'BUTTON' ? e.textContent.trim() || e.ariaLabel : e.labels?.length || e.ariaLabel;
+      return [...(box.height < 44 ? [`${e.id || e.textContent} is ${Math.round(box.height)} px high`] : []), ...(named ? [] : [`${e.id} has no label`])];
+    }));
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    return [...problems, ...(wide > 0 ? [`${wide} px too wide`] : []), ...page.errors];
+  };
+
+  // Merger.
+  const mrg = await open('/tools/midi-merger/');
+  await mrg.setInputFiles('#mrg-file', [midi('one <b>.mid', lateNoteFile(2)), midi('not-midi.mid', new TextEncoder().encode('These are words, not notes.')), midi('two.mid', lateNoteFile(3))]);
+  await mrg.waitForFunction(() => document.querySelectorAll('#mrg-list li').length === 2);
+  ok(`${label} merger: several files at once, and the bad one is named`, /not-midi\.mid: .*It is a text file/.test(await text(mrg, '#mrg-error')) && /^2 files, played in this order/.test(await text(mrg, '#mrg-status')), `${await text(mrg, '#mrg-error')} ${await text(mrg, '#mrg-status')}`);
+  await mrg.focus('button[aria-label="Move down one <b>.mid"]');
+  await mrg.keyboard.press('Enter');
+  const names = await mrg.$$eval('#mrg-list strong', (els) => els.map((e) => e.textContent).join('|'));
+  ok(`${label} merger: reorder by keyboard keeps the focus on that file`, names === 'two.mid|one <b>.mid' && /one <b>\.mid$/.test(await mrg.evaluate(() => document.activeElement.ariaLabel)), names);
+  await mrg.fill('#mrg-list li:nth-child(2) input', '2');
+  await mrg.keyboard.press('Tab');
+  await mrg.click('#mrg-run');
+  const joined = await saved(mrg, '#mrg-download');
+  const starts = await mrg.$$eval('#mrg-lines li', (els) => els.map((e) => e.textContent).join('|'));
+  ok(`${label} merger: joined file starts each song on its bar`, starts === '0:00.0  two.mid|0:06.0  one <b>.mid (1 of 2)|0:10.0  one <b>.mid (2 of 2)' && extractNotes(parseSmf(joined.bytes)).map((n) => n.start).join() === '0,4,6,8,10,12', `${starts} ${extractNotes(parseSmf(joined.bytes)).map((n) => n.start)}`);
+  await shot(mrg, 'merger');
+  await mrg.check('#mrg-layer');
+  ok(`${label} merger: a changed choice clears the old result`, !(await shown(mrg, '#mrg-report')) && !(await shown(mrg, '#mrg-join-options')) && await shown(mrg, '#mrg-layer-options'));
+  await mrg.click('#mrg-run');
+  const layers = extractNotes(parseSmf((await saved(mrg, '#mrg-download')).bytes)).map((n) => `${n.start}:${n.channel}`).join();
+  ok(`${label} merger: layered file starts together on separate channels`, layers === '0:0,0:1,2:1,4:0', layers);
+  const mrgProblems = await sound(mrg, '#mrg');
+  ok(`${label} merger: labels, 44 px controls, no overflow or errors`, !mrgProblems.length, mrgProblems.join(' | '));
+  await mrg.click('a.handoff-play');
+  await mrg.waitForSelector('#mp-ui:not([hidden])');
+  ok(`${label} merger: plays the result in the player`, /merged\.mid: 4 notes/.test(await text(mrg, '#mp-info')), await text(mrg, '#mp-info'));
+  await mrg.close();
+
+  // Trimmer.
+  const trm = await open('/tools/midi-trimmer/');
+  await trm.setInputFiles('#trm-file', midi('late.mid', lateNoteFile(5)));
+  await trm.waitForSelector('#trm-options:not([hidden])');
+  await trm.fill('#trm-from', '4');
+  await trm.press('#trm-from', 'Enter');
+  const tail = await saved(trm, '#trm-download');
+  ok(`${label} trimmer: bars 4 to 5, with the Enter key`, tail.name === 'late-bars-4-5.mid' && extractNotes(parseSmf(tail.bytes)).map((n) => n.start).join() === '2', `${tail.name} ${await text(trm, '#trm-status')}`);
+  await shot(trm, 'trimmer');
+  await trm.fill('#trm-from', '9');
+  await trm.click('#trm-run');
+  ok(`${label} trimmer: a bar past the end is explained and nothing old stays`, (await text(trm, '#trm-error')) === 'The song has 5 bars, so bar 9 is past its end.' && !(await shown(trm, '#trm-report')), await text(trm, '#trm-error'));
+  await trm.check('#trm-seconds');
+  await trm.click('#trm-fit');
+  ok(`${label} trimmer: seconds, fitted to the notes`, (await trm.inputValue('#trm-from')) === '0' && (await trm.inputValue('#trm-to')) === '8.5', `${await trm.inputValue('#trm-from')} ${await trm.inputValue('#trm-to')}`);
+  await trm.fill('#trm-every', '2');
+  await trm.click('#trm-split');
+  const zip = await saved(trm, '#trm-zip');
+  ok(`${label} trimmer: pieces of two bars in a ZIP`, zip.name === 'late-pieces.zip' && listZip(zip.bytes).map((e) => e.name).join() === 'late-bars-1-2.mid,late-bars-3-4.mid,late-bars-5-5.mid', listZip(zip.bytes).map((e) => e.name).join());
+  // Cuts in seconds are exact, and a note that only the pedal holds starts again at the cut.
+  const at = (tick, ...bytes) => ({ tick, bytes });
+  const heldFile = writeSmf({ format: 0, division: 480, tracks: [[at(0, 0xb0, 64, 127), at(0, 0x90, 60, 90), at(480, 0x80, 60, 0), at(940, 0x91, 62, 90), at(1440, 0x81, 62, 0), at(1440, 0xb0, 64, 0), at(2400, 0x90, 72, 90), at(2880, 0x80, 72, 0)]] });
+  await trm.setInputFiles('#trm-file', midi('held.mid', heldFile));
+  await trm.waitForFunction(() => /^held\.mid/.test(document.getElementById('trm-status').textContent));
+  await trm.check('#trm-seconds');
+  const exact = async (from, to, held) => {
+    await trm.fill('#trm-from', from);
+    await trm.fill('#trm-to', to);
+    await trm.selectOption('#trm-held', held);
+    await trm.click('#trm-run');
+    return extractNotes(parseSmf((await saved(trm, '#trm-download')).bytes)).map((n) => `${n.pitch}:${n.startTick}-${n.endTick}`).sort().join();
+  };
+  const cuts = [await exact('0', '1', 'restart'), await exact('1', '2', 'drop'), await exact('0.75', '1.25', 'restart')].join(' | ');
+  ok(`${label} trimmer: seconds are exact, and pedal-held notes restart`, cuts === '60:0-480,62:940-960 |  | 60:0-480,62:220-480', cuts);
+  const trmProblems = await sound(trm, '#trm');
+  ok(`${label} trimmer: labels, 44 px controls, no overflow or errors`, !trmProblems.length, trmProblems.join(' | '));
+  await trm.setInputFiles('#trm-file', midi('seconds.mid', lateSmpteFile(3)));
+  await trm.waitForFunction(() => /^seconds\.mid/.test(document.getElementById('trm-status').textContent));
+  ok(`${label} trimmer: a file without bars offers seconds only`, await trm.isDisabled('#trm-bars') && await trm.isChecked('#trm-seconds') && !(await shown(trm, '#trm-split-box')));
+  await trm.close();
+
+  // Instrument changer.
+  const ins = await open('/tools/midi-instrument-changer/');
+  await ins.click('#ins-sample');
+  await ins.waitForSelector('#ins-options:not([hidden])');
+  await ins.click('#ins-run');
+  ok(`${label} instruments: nothing chosen is explained`, /^Nothing is changed yet/.test(await text(ins, '#ins-error')), await text(ins, '#ins-error'));
+  await ins.selectOption('#ins-0-73', '40');
+  await ins.selectOption('#ins-to-2', { value: '4' });
+  await ins.click('#ins-run');
+  const changed = parseSmf((await saved(ins, '#ins-download')).bytes);
+  const programs = changed.tracks.flatMap((t) => t.events.filter((e) => e.type === 'programChange').map((e) => `${e.channel}:${e.program}`)).join();
+  ok(`${label} instruments: violin for the flute, and the bass on channel 5`, programs === '0:40,1:48,4:33' && (await ins.$$eval('#ins-lines li', (els) => els.map((e) => e.textContent).join('|'))) === 'Channel 1: Flute → Violin|Channel 3 → channel 5', programs);
+  await shot(ins, 'instruments');
+  await ins.selectOption('#ins-all', '0');
+  ok(`${label} instruments: one choice for all parts leaves the drums alone`, (await ins.$$eval('#ins-parts select[data-from]', (els) => els.map((e) => e.value).join())) === '0,0,0,' && !(await shown(ins, '#ins-report')));
+  const banks = writeSmf({ format: 0, division: 480, tracks: [[at(0, 0xb0, 0, 8), at(0, 0xb0, 32, 4), at(0, 0xc0, 10), at(0, 0x90, 60, 90), at(480, 0x80, 60, 0), at(480, 0xc0, 20), at(480, 0x90, 62, 90), at(960, 0x80, 62, 0)]] });
+  await ins.setInputFiles('#ins-file', midi('banks.mid', banks));
+  await ins.waitForSelector('#ins-0-10');
+  await ins.selectOption('#ins-0-10', '40');
+  await ins.click('#ins-run');
+  const sent = parseSmf((await saved(ins, '#ins-download')).bytes).tracks[0].events.filter((e) => e.type === 'programChange' || e.type === 'controlChange').map((e) => (e.type === 'programChange' ? `program ${e.program}` : `CC${e.controller}=${e.value}`)).join();
+  ok(`${label} instruments: an instrument that was not picked keeps its bank`, sent === 'CC0=0,CC32=0,program 40,CC0=8,CC32=4,program 20', sent);
+  const insProblems = await sound(ins, '#ins');
+  ok(`${label} instruments: labels, 44 px controls, no overflow or errors`, !insProblems.length, insProblems.join(' | '));
+  await ins.close();
+
+  // Player: an empty file keeps the open song; speed and mute while playing; pitch bend in the WAV.
+  const page = await open('/tools/midi-player/');
+  await page.setInputFiles('#mp-file', midi('held.mid', twoHeldNotesFile()));
+  await page.waitForSelector('#mp-ui:not([hidden])');
+  await page.setInputFiles('#mp-file', midi('nothing.mid', new Uint8Array()));
+  await page.waitForFunction(() => document.getElementById('mp-error').textContent);
+  ok(`${label} player: an empty file is named and the open song stays`, /^nothing\.mid: This file is empty.*held\.mid is still open below\.$/.test(await text(page, '#mp-error')) && await shown(page, '#mp-ui'), await text(page, '#mp-error'));
+  await page.evaluate(() => {
+    window.started = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) { window.started.push(Math.round(this.frequency.value)); return start.call(this, when); };
+  });
+  await page.click('#mp-play');
+  await page.waitForTimeout(1500);
+  const running = await page.evaluate(() => { const t = document.getElementById('mp-time').textContent; return new Promise((r) => setTimeout(() => r(document.getElementById('mp-time').textContent !== t), 300)); });
+  if (!running) record('SKIP', `${label} player: speed and mute while playing`, 'audio clock did not advance in this environment');
+  else {
+    const jump = await page.evaluate(() => {
+      const now = () => { const m = /(\d+):(\d+\.\d)/.exec(document.getElementById('mp-time').textContent); return Number(m[1]) * 60 + Number(m[2]); };
+      const before = now();
+      const s = document.getElementById('mp-speed');
+      s.value = '0.25';
+      s.dispatchEvent(new Event('change'));
+      return new Promise((r) => setTimeout(() => r([before, now()]), 200));
+    });
+    ok(`${label} player: a new speed does not move the position`, jump[1] >= jump[0] - 0.05 && jump[1] < jump[0] + 0.5, jump.join(' → '));
+    const mute = '#mp-channels li:nth-child(1) button:first-child';
+    await page.click(mute);
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { window.started = []; });
+    await page.click(mute);
+    await page.waitForTimeout(200);
+    const back = await page.evaluate(() => window.started.join());
+    ok(`${label} player: unmuting in the middle of a long note brings it back, and no other`, back === '262', back);
+  }
+  await page.click('#mp-stop');
+  await page.setInputFiles('#mp-file', midi('bend.mid', bentNoteFile()));
+  await page.waitForFunction(() => /^Loaded bend\.mid/.test(document.getElementById('mp-status').textContent));
+  const wav = Buffer.from((await saved(page, '#mp-wav')).bytes);
+  const pitch = (from, to) => {
+    let crossings = 0, last = 0;
+    for (let i = Math.floor(from * 44100); i < to * 44100; i++) { const v = wav.readInt16LE(44 + i * 2); if (last < 0 && v >= 0) crossings++; if (v) last = v; }
+    return crossings / (to - from);
+  };
+  const heard = [pitch(0.2, 0.9), pitch(1.2, 1.9), pitch(2.2, 2.9)];
+  ok(`${label} player: A4 bent up an octave and back is heard so in the WAV`, [440, 880, 440].every((hz, i) => Math.abs(heard[i] - hz) < 4), heard.map(Math.round).join(', '));
+  ok(`${label} player playback flows: no page errors`, !page.errors.length, page.errors.join(' | '));
+  await page.close();
+}
+
 /** A browser window for one profile, and a function that opens a page in it and collects the page's errors. */
 async function openContext(profile) {
   const context = await browser.newContext({ ...profile, acceptDownloads: true });
@@ -274,10 +444,16 @@ async function openContext(profile) {
   return { context, open };
 }
 
-// The narrowest phones get the changed flows only; the full run below covers 390 and 1280 px.
+// The narrowest phones and tablets get the changed flows only; the full run below covers 390 and 1280 px.
+{
+  const { context, open } = await openContext({ viewport: { width: 768, height: 1024 }, hasTouch: true });
+  await editingAndPlaybackFlows('Tablet 768', open);
+  await context.close();
+}
 {
   const { context, open } = await openContext(playwright.devices['iPhone SE']);
   await lyricsAndRollFlows('iPhone SE 320', open);
+  await editingAndPlaybackFlows('iPhone SE 320', open);
   await context.close();
 }
 
@@ -477,6 +653,7 @@ for (const [label, profile] of profiles) {
   await paper.close();
 
   await lyricsAndRollFlows(label, open);
+  await editingAndPlaybackFlows(label, open);
 
   const osc = await open('/web-audio-synthesizer/');
   await osc.selectOption('#osc-type', 'square');

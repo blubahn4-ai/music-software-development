@@ -10,9 +10,9 @@ export default {
   order: 59,
   title: 'MIDI track splitter: split by track or channel',
   description: 'Split a MIDI file into one file per track or per channel, each keeping the tempo and time signatures. Download parts one at a time or as a ZIP. No upload.',
-  updated: '2026-12-24',
+  updated: '2026-12-27',
   card: { rank: 24, name: 'MIDI track splitter', summary: 'Save each track or channel of a MIDI file as its own .mid file, with the tempo map kept.' },
-  related: ['/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-cleanup/'],
+  related: ['/tools/midi-trimmer/', '/tools/midi-merger/', '/tools/midi-instrument-changer/', '/tools/midi-format-converter/', '/tools/midi-player/', '/tools/midi-to-wav/', '/tools/midi-file-analyzer/', '/midi-files/', '/tools/midi-cleanup/'],
   scripts: ['/assets/tools/midi-track-splitter.mjs'],
   styles: ['/assets/tools/converters.css'],
   content: `<h1>MIDI track splitter</h1>
@@ -56,6 +56,8 @@ export default {
 <li>Practise one part: split, then play just that file in the <a href="/tools/midi-player/">MIDI player</a> or render it with the <a href="/tools/midi-to-wav/">MIDI to WAV converter</a>.</li>
 <li>Load stems into a DAW, sampler or hardware that takes one part per file.</li>
 <li>Turn one part into sheet music with the <a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a>.</li>
+<li>Put parts back together, or add a part from another file, with the <a href="/tools/midi-merger/">MIDI merger</a>.</li>
+<li>Cut by time instead, for example every 8 bars, with the <a href="/tools/midi-trimmer/">MIDI trimmer</a>.</li>
 <li>Keep everything in one file but in separate tracks instead: use the <a href="/tools/midi-format-converter/">format 0 to format 1 converter</a>.</li>
 </ul>
 <p>The splitting code is the tested module <a href="/assets/tools/split-core.mjs">split-core.mjs</a>.</p>`,

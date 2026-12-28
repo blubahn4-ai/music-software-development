@@ -1,5 +1,6 @@
 import { convertMidi } from './midi-to-musicxml-core.mjs';
 import { fileSource, fetchSample, download, facts, rename } from './file-tool.mjs';
+import { errorMessage } from './midi-error.mjs';
 import { track } from '../usage.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ if (root) {
     } catch (e) {
       result = null;
       report.hidden = true;
-      error.textContent = `Could not convert ${loaded.name}: ${e.message}`;
+      error.textContent = `Could not convert ${loaded.name}. ${errorMessage(e)}`;
       track('midi-to-musicxml', 'error', loaded.source);
       return;
     }

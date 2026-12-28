@@ -50,3 +50,13 @@ export const denseFile = (count, perBar) => {
   for (let i = 0; i < count; i++) events.push(...note(Math.round(i * step), 1, 60 + (i % 3)));
   return writeSmf({ format: 0, division: PPQ, tracks: [events] });
 };
+
+/** Two notes of 40 seconds on separate channels: C4 on channel 1 and C5 on channel 2. */
+export const twoHeldNotesFile = () => writeSmf({ format: 1, division: PPQ, tracks: [note(0, 80 * PPQ, 60), note(0, 80 * PPQ, 72, 1)] });
+
+/** A4 on a flute for 3 seconds. The bend range is set to an octave, and the note is bent up fully from second 1 to second 2. */
+export const bentNoteFile = () => writeSmf({ format: 0, division: PPQ, tracks: [[
+  { tick: 0, bytes: channelBytes('programChange', 0, 73) },
+  ...[[101, 0], [100, 0], [6, 12], [38, 0]].map(([n, v]) => ({ tick: 0, bytes: channelBytes('controlChange', 0, n, v) })),
+  ...note(0, 6 * PPQ, 69), { tick: 2 * PPQ, bytes: [0xe0, 127, 127] }, { tick: 4 * PPQ, bytes: [0xe0, 0, 64] },
+]] });

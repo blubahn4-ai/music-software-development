@@ -152,6 +152,14 @@ export function barStartTicks(signatures, ticksPerQuarter, lastTick, limit = 100
   return out;
 }
 
+/** The tick where `bar` (from 1) starts. PPQ files only; a time signature in the middle of a bar starts a new bar. */
+export function barToTick(signatures, ticksPerQuarter, bar) {
+  const segments = barSegments(signatures, ticksPerQuarter);
+  let seg = segments[0];
+  for (const s of segments) if (s.bar <= bar) seg = s;
+  return Math.round(seg.tick + ((bar - seg.bar) * seg.numerator * ticksPerQuarter * 4) / seg.denominator);
+}
+
 // ---------------------------------------------------------------- opening files
 
 /** A deep-linked example name, or null. Only plain file names of this site's .mid test files are accepted. */
@@ -160,7 +168,7 @@ export const exampleName = (value) => (typeof value === 'string' && /^[a-z0-9][a
 /** Reads a File/Blob into bytes, rejecting files that are far too large to be MIDI. */
 export async function readMidiFile(file) {
   if (file.size > MAX_FILE_BYTES) throw new Error(`This file is ${formatBytes(file.size)}; MIDI files are rarely over a few megabytes, so it was not opened.`);
-  if (file.size === 0) throw new Error('This file is empty.');
+  if (file.size === 0) throw new Error('This file is empty (0 bytes), so there is nothing to open. If you downloaded it, download it again.');
   return new Uint8Array(await file.arrayBuffer());
 }
 

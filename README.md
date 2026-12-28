@@ -12,7 +12,7 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/musicxml-measure-checker/` | Read-only MusicXML check: measures too long or short for their time signature, by part, measure and voice |
 | `/tools/musicxml-validator/` | Validates .musicxml, .xml and .mxl files against the official MusicXML 4.0 schema in the browser: errors by line and column with fixes, .mxl container checks, score summary |
 | `/tools/midi-format-converter/` | MIDI type 0 ↔ type 1 conversion, with formats 0, 1 and 2 explained |
-| `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal and CC7/CC11, speed 25–200%, A–B loop, transpose, karaoke lyrics, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
+| `/tools/midi-player/` | Flagship MIDI player and viewer: piano roll and falling-notes views with lit keys, full screen, keyboard shortcuts, touch drag/pinch, parts per track and channel with names, instruments, mute/solo/volume, sustain pedal, pitch bend and CC7/CC11, speed 25–200%, A–B loop, transpose, karaoke lyrics, WAV download, four built-in demo songs (`site/demo-songs.mjs`) and `?example=`/`&view=falling` links |
 | `/tools/midi-cleanup/` | Removes drums or channels, adjusts velocities (even out, scale, set, range) and quantizes (grid, strength, swing), with before/after comparison |
 | `/tools/midi-compare/` | Compares two MIDI files: added, removed, moved, length and velocity changes, tempo, programs and controllers; CSV export |
 | `/tools/midi-stuck-note-fixer/` | Repairs missing Note Offs, repeated Note Ons, held sustain and zero-length notes, and rebuilds damaged or cut-off files from the events that can be read |
@@ -21,6 +21,9 @@ Original MIDI and audio programming guides plus free browser tools for MIDI file
 | `/tools/midi-to-wav/` | Renders a .mid file to 16-bit WAV with the player's synth (OfflineAudioContext), choosing channels |
 | `/tools/midi-tempo-changer/` | Scales tempo by percent, sets one BPM, or flattens tempo changes while keeping every note's time |
 | `/tools/midi-track-splitter/` | One .mid per track or channel, each keeping the tempo map, or one per pattern of a format 2 file; individual downloads or a ZIP |
+| `/tools/midi-merger/` | Several .mid files into one: joined one after another (each with its own tempo, meter and channel state, repeats, gaps) or layered from the first beat with clashing channels moved |
+| `/tools/midi-trimmer/` | Keeps a range of bars or seconds, or cuts a file every N bars into a ZIP; tempo, meter, programs, controllers and bend in force at the cut are restored |
+| `/tools/midi-instrument-changer/` | Changes Program Change messages per channel and instrument, adds missing ones, picks drum kits, and moves parts to other channels |
 | `/tools/midi-transposer/` | Transposes a .mid file by semitones, skips drums, updates key signatures, downloads the result |
 | `/tools/midi-chord-generator/` | Diatonic chords and progressions with correct spelling, playback and .mid export |
 | `/tools/midi-cc-chart/` | Searchable chart of all 128 CCs, RPNs, message bytes and copy-as-hex, with `#cc-N` deep links |
@@ -50,6 +53,7 @@ Code shown in the guides comes from `src/examples/` (copied in at build time fro
 - `src/tools/midi-file-common.mjs` (opening files, sample song, times, bars), `song-core.mjs` (a file turned into notes, parts and bars) and `stuck-report.mjs` hold what several tools share. `midi-file-analyzer.mjs` re-exports the first and last and adds the analyzer's own helpers; import the small modules from other tools, so that they do not download the analyzer.
 - The build removes whole-line comments from browser modules and CSS (`stripModuleComments`, `stripCss` in `build.mjs`). Modules that a page links to for reading, such as `lib/smf.mjs` and `examples/`, are published unchanged.
 - `src/tools/`: browser code for each tool. Logic lives in DOM-free `*-core.mjs` modules that Node tests import (the player's is `player-core.mjs`).
+- `src/tools/channel-state-core.mjs`: what a synth remembers on each channel, restored by the trimmer after a cut and reset by the merger between songs.
 - `site/lyrics-samples.mjs`: two technical fixtures for the lyrics features (one repeated note and self-describing text).
 - `scripts/fixtures.mjs`: original technical files (karaoke, format 2 lyrics, very long, very dense) for the tests and `scripts/browser-check.mjs`; not published.
 - `site/demo-songs.mjs`: the player's demo songs, public-domain pieces arranged note by note in code.

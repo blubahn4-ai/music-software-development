@@ -208,7 +208,7 @@ function initAnalyzer(root) {
       results.hidden = true;
       status.textContent = '';
       notice.hidden = true;
-      alert.append(el('p', errorMessage(error)));
+      alert.append(el('p', `${fileName}: ${errorMessage(error)}`));
       if (from === 'file') reveal(alert);
       track('midi-file-analyzer', 'error', from);
     }
@@ -222,7 +222,8 @@ function initAnalyzer(root) {
         await load(await readMidiFile(file), file.name, meta?.source ?? 'file');
       } catch (error) {
         status.textContent = '';
-        alert.replaceChildren(el('p', errorMessage(error)));
+        alert.replaceChildren(el('p', `${file.name}: ${errorMessage(error)}`));
+        reveal(alert);
       }
     },
   });

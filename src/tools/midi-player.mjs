@@ -410,7 +410,7 @@ function initPlayer(root) {
   const playNote = (n, when, end) => {
     const pitch = soundingPitch(n, transpose);
     if (pitch === null) return;
-    synth.play(pitch === n.pitch ? n : { ...n, pitch }, when, end);
+    synth.play(pitch === n.pitch ? n : { ...n, pitch }, when, end, { ...anchor, rate });
   };
   const view = () =>
     makeView({ width: cssWidth, height: cssHeight, low: song?.low ?? 48, high: song?.high ?? 71, pxPerSecond: Number(zoom.value), scroll });
@@ -526,15 +526,20 @@ function initPlayer(root) {
     for (const [part, v] of partVolumes) synth.setPartVolume(part, v);
     anchor = { song: from, context: audio.currentTime + 0.06 };
     nextIndex = lowerBoundByStart(song.notes, from);
-    const range = activeLoop();
-    // Notes that started before `from` and are still sounding (held or pedalled) are heard from the new position.
-    const first = firstSoundingIndex(song.soundCover, song.notes, from, lowerBoundByStart);
-    for (let i = first; i < nextIndex; i++) {
-      const n = song.notes[i];
-      if (n.channel === DRUM_CHANNEL || !audible(n) || until(n) <= from + 0.05) continue;
-      playNote(n, anchor.context, toContext(range ? Math.min(until(n), range.end) : until(n)));
-    }
+    resumeHeld(from, anchor.context, audible);
     schedule();
+  }
+
+  /** Starts the notes for which `wanted` is true that began before song time `from` and are still held or pedalled. */
+  function resumeHeld(from, when, wanted) {
+    const range = activeLoop();
+    for (let i = firstSoundingIndex(song.soundCover, song.notes, from, lowerBoundByStart); i < nextIndex; i++) {
+      const n = song.notes[i];
+      if (range && n.start >= range.end) continue;
+      if (n.start >= from) { if (wanted(n)) playNote(n, toContext(n.start), toContext(range ? Math.min(until(n), range.end) : until(n))); continue; }
+      if (n.channel === DRUM_CHANNEL || !wanted(n) || until(n) <= from + 0.05) continue;
+      playNote(n, when, toContext(range ? Math.min(until(n), range.end) : until(n)));
+    }
   }
 
   /** Creates and wakes the audio output. Call it directly in a click or key handler: Safari allows sound only there. */
@@ -640,9 +645,8 @@ function initPlayer(root) {
   }
 
   /** Applies a new speed, transposition, pedal or loop setting without a gap in the music. */
-  function restartAtCurrent() {
+  function restartAtCurrent(t = songTime()) {
     if (!playing) return;
-    const t = songTime();
     synth.stopRun();
     startRun(t);
   }
@@ -712,11 +716,16 @@ function initPlayer(root) {
         b.setAttribute('aria-pressed', 'false');
         b.setAttribute('aria-label', `${label} ${p.label} (${p.detail})`);
         b.addEventListener('click', () => {
+          const before = new Set(song.parts.filter((x) => partAudible(x.key)).map((x) => x.key));
           if (set.has(p.key)) set.delete(p.key);
           else set.add(p.key);
           b.setAttribute('aria-pressed', String(set.has(p.key)));
           refreshMixer();
-          if (playing) synth.release((voice) => voice.part !== undefined && !partAudible(voice.part));
+          if (playing) {
+            synth.release((voice) => voice.part !== undefined && !partAudible(voice.part));
+            // A part that comes back is heard at once, not only from its next note.
+            resumeHeld(songTime(), Math.max(audio.currentTime, anchor.context), (n) => !before.has(n.part) && partAudible(n.part));
+          }
           feature('mixer');
           redraw();
         });
@@ -761,7 +770,7 @@ function initPlayer(root) {
       ui.hidden = true;
       status.textContent = '';
       const p = document.createElement('p');
-      p.textContent = errorMessage(error);
+      p.textContent = `${name}: ${errorMessage(error)}`;
       alert.append(p);
       if (from === 'file') reveal(alert);
       track('midi-player', 'error', from);
@@ -800,7 +809,7 @@ function initPlayer(root) {
         ? '120 BPM (no tempo events)'
         : 'SMPTE time';
     const partsText = `${song.parts.length} part${song.parts.length === 1 ? '' : 's'} on ${song.channels.length} channel${song.channels.length === 1 ? '' : 's'}`;
-    $('mp-info').textContent = `${name}: ${song.notes.length} notes, ${partsText}, ${formatTime(song.duration, 1)}, ${tempo}` +
+    $('mp-info').textContent = `${name}: ${song.notes.length} note${song.notes.length === 1 ? '' : 's'}, ${partsText}, ${formatTime(song.duration, 1)}, ${tempo}` +
       (song.pedalled ? `. The sustain pedal holds ${song.pedalled} note${song.pedalled === 1 ? '' : 's'}.` : '.');
     describeCanvas();
     buildMixer();
@@ -886,8 +895,9 @@ function initPlayer(root) {
       } catch (error) {
         status.textContent = '';
         const p = document.createElement('p');
-        p.textContent = errorMessage(error);
+        p.textContent = `${file.name}: ${errorMessage(error)}${song ? ` ${fileName} is still open below.` : ''}`;
         alert.replaceChildren(p);
+        reveal(alert);
         track('midi-player', 'error', meta?.source ?? 'file');
       }
     },
@@ -961,9 +971,10 @@ function initPlayer(root) {
   if (example) loadSiteFile(example, example.startsWith('demo-') ? 'demo' : 'example');
 
   function setSpeed(value) {
+    const t = songTime(); // before the rate changes: the position is worked out from it
     rate = Number(value) || 1;
     speedSelect.value = String(rate);
-    restartAtCurrent();
+    restartAtCurrent(t);
     const single = song?.tempos.length === 1 ? ` (about ${Math.round(song.tempos[0].bpm * rate)} BPM)` : '';
     status.textContent = `Speed ${Math.round(rate * 100)}%${single}.`;
     feature('speed');

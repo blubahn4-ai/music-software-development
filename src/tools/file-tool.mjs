@@ -80,7 +80,7 @@ export async function warnIfDamaged(file, status, slot = '') {
   if (box) damageNotice(box, damage, () => file, `${slot ? file.name : 'This file'} is damaged, and this tool may not see all of it. Repair a copy first, then open that here.`);
 }
 
-/** Wires a file input and a drop zone. onFile receives { name, bytes }. */
+/** Wires a file input and a drop zone. onFile receives { name, bytes }, once for each file when the input takes several. */
 export function fileSource({ input, drop, onFile }) {
   const section = input.closest('section');
   const status = section?.querySelector('[role="status"]:not(.file-notice)');
@@ -106,12 +106,23 @@ export function fileSource({ input, drop, onFile }) {
     // Pages that need two files keep their place, so the second one can be chosen.
     if (status && single) reveal(status);
   };
+  const readAll = async (list) => {
+    const chosen = [...(list ?? [])].slice(0, input.multiple ? undefined : 1); // copied: the input is cleared for the next choice
+    const alert = section?.querySelector('[role="alert"]');
+    const problems = [];
+    for (const file of chosen) {
+      await read(file);
+      if (chosen.length > 1 && alert?.textContent) problems.push(alert.textContent);
+    }
+    // With several files at once, a later good file must not wipe the message about an earlier bad one.
+    if (problems.length) alert.textContent = [...new Set(problems)].join(' ');
+  };
   allowSameFile(input);
   guardStrayDrops();
-  input.addEventListener('change', () => { if (input.files[0]) read(input.files[0]); });
+  input.addEventListener('change', () => readAll(input.files));
   for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('cv-over'); });
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('cv-over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); const file = e.dataTransfer?.files?.[0]; if (file) read(file); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); readAll(e.dataTransfer?.files); });
   // A file passed from another tool on this site (see handoff.mjs) opens straight away.
   const handed = takeFile();
   if (handed) setTimeout(async () => {

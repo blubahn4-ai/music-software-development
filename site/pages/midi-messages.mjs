@@ -9,7 +9,7 @@ export default {
   description: 'Every MIDI 1.0 channel and system message in hex: Note On/Off, CC, Program Change, 14-bit Pitch Bend, running status, clock, and a JavaScript parser.',
   updated: '2026-12-02',
   card: { rank: 2, name: 'MIDI messages in bytes', summary: 'Decode every MIDI 1.0 message, from Note On to Pitch Bend and clock, with a tested parser.' },
-  related: ['/midi-tutorial/', '/web-midi-api/', '/midi-files/', '/midi-troubleshooting/', '/tools/midi-note/', '/tools/midi-cc-chart/', '/tools/midi-message-decoder/', '/tools/pitch-bend-calculator/'],
+  related: ['/midi-tutorial/', '/web-midi-api/', '/midi-files/', '/midi-troubleshooting/', '/tools/midi-note/', '/tools/midi-cc-chart/', '/tools/midi-message-decoder/', '/tools/pitch-bend-calculator/', '/tools/midi-instrument-changer/'],
   content: `<h1>MIDI messages in bytes</h1>
 <p>A MIDI keyboard sends performance instructions, and a synthesizer interprets them to produce sound. Every MIDI 1.0 message starts with a <strong>status byte</strong>, which has its high bit set (<code>80</code>–<code>FF</code>). Zero, one or two <strong>data bytes</strong> follow, each with its high bit clear (<code>00</code>–<code>7F</code>). In channel messages, the high nibble of the status byte is the message type and the low nibble is the channel, 0 to 15. Interfaces label those channels 1 to 16.</p>
 

@@ -1,5 +1,6 @@
 // A deliberately simple Web Audio preview synth and the look-ahead scheduling helpers the MIDI player uses.
 // Importing this module touches no browser API; an AudioContext is only used once PreviewSynth is constructed.
+import { bendsFor } from './player-core.mjs';
 
 /** How far ahead of the audio clock notes are scheduled (seconds) while the tab is visible. */
 export const LOOKAHEAD_SECONDS = 0.2;
@@ -197,8 +198,11 @@ export class PreviewSynth {
     this.voices.push({ start, end, channel: note.channel, part: note.part, source, gain });
   }
 
-  /** Schedules one note. `when` and `until` are AudioContext times; `note` is an extractNotes() note. */
-  play(note, when, until) {
+  /**
+   * Schedules one note. `when` and `until` are AudioContext times; `note` is an extractNotes() note. `clock` relates the
+   * two for pitch bend: song time `song` is heard at context time `context`, at `rate` song seconds a second.
+   */
+  play(note, when, until, clock = { song: 0, context: 0, rate: 1 }) {
     if (!this.run) return;
     if (note.channel === 9) return this.#drum(note, when);
     const ctx = this.context;
@@ -209,6 +213,12 @@ export class PreviewSynth {
     const osc = ctx.createOscillator();
     osc.type = sound.type;
     osc.frequency.value = midiToHz(note.pitch);
+    if (note.bend) {
+      const songTime = (t) => clock.song + (t - clock.context) * clock.rate;
+      const { cents, changes } = bendsFor(note.bend, songTime(when), songTime(end));
+      osc.detune.setValueAtTime(cents, when);
+      for (const b of changes) osc.detune.setValueAtTime(b.cents, clock.context + (b.time - clock.song) / clock.rate);
+    }
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, when);
     gain.gain.linearRampToValueAtTime(peak, when + ATTACK);

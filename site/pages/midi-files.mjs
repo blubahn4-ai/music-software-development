@@ -22,7 +22,7 @@ export default {
   order: 20,
   title: 'MIDI file format: open and read .mid files',
   description: 'A MIDI file stores notes and timing, not sound. Open one in your browser, then see the .mid format byte by byte: header, tracks, delta times, type 0 and type 1.',
-  updated: '2026-12-24',
+  updated: '2026-12-27',
   card: { rank: 4, name: 'Standard MIDI File format', summary: 'Chunks, delta times, tempo and meta events, with a small reader and writer you can copy.' },
   related: ['/midi-messages/', '/music-data-structures/', '/midi-troubleshooting/', '/tools/step-sequencer/', '/midi-tutorial/', '/tools/midi-file-analyzer/', '/midi-test-files/', '/tools/midi-tick-calculator/', '/tools/midi-format-converter/', '/tools/midi-to-musicxml/', '/tools/midi-track-splitter/', '/tools/midi-tempo-changer/', '/tools/midi-compare/'],
   content: `<h1>Standard MIDI File format</h1>
@@ -40,6 +40,9 @@ export default {
 <tr><td>An audio file</td><td><a href="/tools/midi-to-wav/">MIDI to WAV converter</a></td></tr>
 <tr><td>Sheet music</td><td><a href="/tools/midi-to-musicxml/">MIDI to MusicXML converter</a></td></tr>
 <tr><td>A piano roll on paper</td><td><a href="/tools/printable-piano-roll/">Printable piano roll</a></td></tr>
+<tr><td>Other instruments</td><td><a href="/tools/midi-instrument-changer/">MIDI instrument changer</a></td></tr>
+<tr><td>Only some bars, or pieces of equal length</td><td><a href="/tools/midi-trimmer/">MIDI trimmer</a></td></tr>
+<tr><td>Several files in one</td><td><a href="/tools/midi-merger/">MIDI merger</a></td></tr>
 <tr><td>The lyrics of a karaoke file</td><td><a href="/tools/midi-lyrics/">MIDI lyrics extractor</a></td></tr>
 <tr><td>A file that opens again after damage</td><td><a href="/tools/midi-stuck-note-fixer/">MIDI stuck note fixer</a></td></tr>
 </tbody></table></figure>
